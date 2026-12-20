@@ -5,7 +5,12 @@ rework.somtum.fun {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		X-Frame-Options "DENY"
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://assets.ppy.sh https://b.somtum.fun https://b.blueskychan.dev https://a.somtum.fun https://a.blueskychan.dev data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://assets.ppy.sh https://osu.somtum.fun https://osu.blueskychan.dev https://b.somtum.fun https://b.blueskychan.dev https://a.somtum.fun https://a.blueskychan.dev data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+	}
+	handle_path /api/calc/* {
+		reverse_proxy https://osu.somtum.fun {
+			header_up Host osu.somtum.fun
+		}
 	}
 	@api path /api/*
 	header @api Cache-Control "public, max-age=120"

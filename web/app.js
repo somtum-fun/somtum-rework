@@ -1,5 +1,4 @@
-/* Somtum.fun PP Reworks — Material 3 Expressive Interactive Frontend
-   Loads static /api/meta.json and /api/reworks/<rework>/<mode>.json on demand. */
+/* Somtum.fun PP Reworks — Interactive Frontend */
 "use strict";
 
 (function () {
@@ -18,9 +17,12 @@
     osuspace: {},
   };
   var DODGING = { bosu: true, touhosu: true };
+  var OFFICIAL_MODES = { osu: true, taiko: true, catch: true, mania: true };
+  var EQUIV_MODS = { NC: "DT", PF: "SD", DC: "HT" };
 
   var state = {
     meta: null,
+    scoresIndex: null,
     category: "confirmed",
     reworkId: "plara-v2",
     mode: "touhosu",
@@ -34,13 +36,19 @@
     scoreSearch: "",
     scoreModFilter: "",
     scoreSort: "new_pp",
-    calcMods: { NF: true, HD: true, EZ: false, FL: false },
+    calcMods: { NF: true, DT: true, HD: true },
     modalUserId: null,
     lastWinWidth: window.innerWidth,
   };
 
   var charts = {};
   var resizeObservers = {};
+  var regionNames = null;
+  try {
+    if (typeof Intl !== "undefined" && Intl.DisplayNames) {
+      regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+    }
+  } catch (e) { /* ignore */ }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -71,6 +79,37 @@
   function fmtInt(v) {
     return typeof v === "number" && isFinite(v) ? Math.round(v).toLocaleString("en-US") : "—";
   }
+  function countryName(code) {
+    if (!code || code === "XX") return "Unknown";
+    try { return (regionNames && regionNames.of(code.toUpperCase())) || code.toUpperCase(); }
+    catch (e) { return code.toUpperCase(); }
+  }
+  function flagUrl(code) {
+    if (!code || !/^[A-Za-z]{2}$/.test(code) || code.toUpperCase() === "XX") return null;
+    var u = code.toUpperCase();
+    var c1 = (0x1f1e6 + u.charCodeAt(0) - 65).toString(16);
+    var c2 = (0x1f1e6 + u.charCodeAt(1) - 65).toString(16);
+    var host = (location.hostname || "").indexOf("blueskychan.dev") !== -1 ? "osu.blueskychan.dev" : "osu.somtum.fun";
+    return "https://" + host + "/assets/images/flags/" + c1 + "-" + c2 + ".svg";
+  }
+  function makeFlagEl(code, small) {
+    var cc = (code || "XX").toUpperCase();
+    var url = flagUrl(cc);
+    if (!url) {
+      return el("span", "country-tag", cc);
+    }
+    var img = el("img", "flag-img" + (small ? " flag-sm" : ""));
+    img.src = url;
+    img.alt = cc;
+    img.title = countryName(cc) + " (" + cc + ")";
+    img.loading = "lazy";
+    img.onerror = function () {
+      var tag = el("span", "country-tag", cc);
+      if (img.parentNode) img.parentNode.replaceChild(tag, img);
+    };
+    return img;
+  }
+
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   }
@@ -87,6 +126,7 @@
       amber: cssVar("--c-amber"),
       violet: cssVar("--c-violet"),
       coral: cssVar("--c-coral"),
+      grey: "#8e888c",
     };
   }
 
@@ -396,7 +436,6 @@
       ? raw.filter(function (p) { return p.in_leaderboard !== false; })
       : raw.slice();
 
-    // Recompute old/new ranks within the visible set so #1 matches the live leaderboard when filtered.
     var byOld = filtered.slice().sort(function (a, b) {
       return (b.live_pp - a.live_pp) || (a.user_id - b.user_id);
     });
@@ -415,6 +454,13 @@
         rank_diff: or - nr,
       });
     });
+  }
+
+  function getVisibleScores(data) {
+    var raw = (data && data.top_scores) || [];
+    return state.hideOffLeaderboard
+      ? raw.filter(function (s) { return s.in_leaderboard !== false; })
+      : raw.slice();
   }
 
   function updateHideToggleLabel(data) {
@@ -451,9 +497,7 @@
     var isLive = data.rework_id === "live";
     var topLive = players.length ? Math.max.apply(null, players.map(function (p) { return p.live_pp; })) : 0;
     var topNew = players.length ? Math.max.apply(null, players.map(function (p) { return p.new_pp; })) : 0;
-    var visScores = (data.top_scores || []).filter(function (sc) {
-      return !state.hideOffLeaderboard || sc.in_leaderboard !== false;
-    });
+    var visScores = getVisibleScores(data);
     var topPlayLive = visScores.length ? Math.max.apply(null, visScores.map(function (sc) { return sc.live_pp; })) : (s.max_play_live || 0);
     var topPlayNew = visScores.length ? Math.max.apply(null, visScores.map(function (sc) { return sc.new_pp; })) : (s.max_play_new || 0);
     var diffs = players.map(function (p) { return p.pp_diff; });
@@ -462,7 +506,7 @@
     var medDiff = sortedDiffs.length ? sortedDiffs[Math.floor(sortedDiffs.length / 2)] : 0;
 
     $("k-players").textContent = fmtInt(players.length);
-    $("k-scores").textContent = fmtInt(s.scores_count || 0) + " ranked plays";
+    $("k-scores").textContent = fmtInt(visScores.length) + " ranked plays";
     $("k-top-player").textContent = fmtPp(topNew, 0) + " pp";
     $("k-top-player-sub").textContent = isLive ? "Current #1 total" : ("Live #1: " + fmtPp(topLive, 0) + " pp");
     $("k-top-play").textContent = fmtPp(topPlayNew, 0) + " pp";
@@ -487,7 +531,7 @@
     sel.innerHTML = "";
     sel.appendChild(el("option", "", "All countries")).value = "";
     Object.keys(counts).sort().forEach(function (c) {
-      var opt = el("option", "", c + " (" + counts[c] + ")");
+      var opt = el("option", "", countryName(c) + " (" + counts[c] + ")");
       opt.value = c;
       sel.appendChild(opt);
     });
@@ -558,7 +602,7 @@
       img.alt = "";
       img.loading = "lazy";
       pCell.appendChild(img);
-      pCell.appendChild(el("span", "country-tag", p.country || "XX"));
+      pCell.appendChild(makeFlagEl(p.country, false));
       pCell.appendChild(el("span", "player-name", p.username));
       if (p.in_leaderboard === false) {
         var tag = el("span", "inactive-tag", "Inactive");
@@ -613,12 +657,9 @@
   function renderTopScores(data) {
     var wrap = $("scores-list");
     wrap.innerHTML = "";
-    $("scores-sub").textContent = "Top ranked plays in " + data.mode_name + " (" + (data.top_scores || []).length + " loaded)";
+    var list = getVisibleScores(data);
+    $("scores-sub").textContent = "Top ranked plays in " + data.mode_name + " (" + list.length + " loaded)";
 
-    var list = (data.top_scores || []).slice();
-    if (state.hideOffLeaderboard) {
-      list = list.filter(function (s) { return s.in_leaderboard !== false; });
-    }
     var q = state.scoreSearch.trim().toLowerCase();
     if (q) {
       list = list.filter(function (s) {
@@ -661,6 +702,7 @@
       main.appendChild(titleLink);
 
       var meta = el("div", "score-meta");
+      meta.appendChild(makeFlagEl(s.country, true));
       var pBtn = el("button", "score-player-btn", s.username);
       pBtn.type = "button";
       pBtn.addEventListener("click", function () { openPlayerModal(s.user_id, true); });
@@ -689,80 +731,230 @@
     });
   }
 
+  /* ==================== 6 HUIS-STYLE CHARTS ==================== */
+  function buildHistogram(diffs) {
+    if (!diffs.length) return { labels: ["0"], counts: [0], step: 10, mins: [0] };
+    var minV = Math.min.apply(null, diffs);
+    var maxV = Math.max.apply(null, diffs);
+    var span = Math.max(maxV - minV, 10);
+    var niceSteps = [5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+    var step = niceSteps[niceSteps.length - 1];
+    for (var i = 0; i < niceSteps.length; i++) {
+      if (span / niceSteps[i] <= 18) { step = niceSteps[i]; break; }
+    }
+    var lo = Math.floor(minV / step) * step;
+    var hi = Math.floor(maxV / step) * step;
+    if (lo === hi) hi = lo + step;
+    var buckets = [];
+    for (var b = lo; b <= hi; b += step) buckets.push({ lo: b, hi: b + step, count: 0 });
+    diffs.forEach(function (v) {
+      var idx = Math.floor((v - lo) / step);
+      idx = Math.max(0, Math.min(buckets.length - 1, idx));
+      buckets[idx].count++;
+    });
+    return {
+      labels: buckets.map(function (b) { return String(b.lo); }),
+      counts: buckets.map(function (b) { return b.count; }),
+      mins: buckets.map(function (b) { return b.lo; }),
+      step: step,
+    };
+  }
+
+  function normalizeModsForChart(score, ignoreCl, combineEquiv) {
+    var src = (score.mods_all && score.mods_all.length)
+      ? score.mods_all.slice()
+      : (score.mods || []).map(function (m) { return String(m).split(" ")[0].toUpperCase(); });
+    var out = [];
+    var seen = {};
+    src.forEach(function (m) {
+      var up = String(m).toUpperCase();
+      if (ignoreCl && up === "CL") return;
+      if (combineEquiv && EQUIV_MODS[up]) up = EQUIV_MODS[up];
+      if (!seen[up]) {
+        seen[up] = true;
+        out.push(up);
+      }
+    });
+    out.sort();
+    return out;
+  }
+
+  function renderModsDistChart(data, visScores) {
+    var ch = initChart("chart-mods-dist");
+    if (!ch) return;
+    var c = themeColors();
+    var ignoreCl = $("dist-ignore-cl").checked;
+    var combine = $("dist-combine").checked;
+    var pct = $("dist-pct").checked;
+
+    var liveTop = visScores.slice().sort(function (a, b) { return b.live_pp - a.live_pp; }).slice(0, 250);
+    var newTop = visScores.slice().sort(function (a, b) { return b.new_pp - a.new_pp; }).slice(0, 250);
+    var liveMap = {}, newMap = {}, allKeys = {};
+
+    liveTop.forEach(function (s) {
+      var k = normalizeModsForChart(s, ignoreCl, combine).join("") || "NM";
+      liveMap[k] = (liveMap[k] || 0) + 1; allKeys[k] = true;
+    });
+    newTop.forEach(function (s) {
+      var k = normalizeModsForChart(s, ignoreCl, combine).join("") || "NM";
+      newMap[k] = (newMap[k] || 0) + 1; allKeys[k] = true;
+    });
+
+    var sorted = Object.keys(allKeys).sort(function (a, b) {
+      return ((newMap[b] || 0) + (liveMap[b] || 0)) - ((newMap[a] || 0) + (liveMap[a] || 0));
+    });
+    var keys = sorted.slice(0, 12);
+    var otherLive = 0, otherNew = 0;
+    if (sorted.length > 12) {
+      sorted.slice(12).forEach(function (k) { otherLive += liveMap[k] || 0; otherNew += newMap[k] || 0; });
+      keys.push("Other");
+    }
+    var nLive = Math.max(1, liveTop.length), nNew = Math.max(1, newTop.length);
+    var liveVals = keys.map(function (k) {
+      var v = k === "Other" ? otherLive : (liveMap[k] || 0);
+      return pct ? Number(((v / nLive) * 100).toFixed(1)) : v;
+    });
+    var newVals = keys.map(function (k) {
+      var v = k === "Other" ? otherNew : (newMap[k] || 0);
+      return pct ? Number(((v / nNew) * 100).toFixed(1)) : v;
+    });
+
+    ch.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: c.tooltipBg,
+        borderColor: c.outline,
+        textStyle: { color: c.text },
+        formatter: function (items) {
+          if (!items || !items.length) return "";
+          return "<strong>" + escHtml(items[0].name) + "</strong><br>" + items.map(function (it) {
+            return escHtml(it.seriesName) + ": <strong>" + escHtml(it.value) + (pct ? "%" : "") + "</strong>";
+          }).join("<br>");
+        },
+      },
+      legend: { top: 0, textStyle: { color: c.muted } },
+      grid: { left: 48, right: 14, top: 34, bottom: 52 },
+      xAxis: { type: "category", data: keys, axisLabel: { color: c.muted, interval: 0, rotate: keys.length > 7 ? 28 : 0 } },
+      yAxis: { type: "value", axisLabel: { color: c.muted, formatter: pct ? "{value}%" : "{value}" }, splitLine: { lineStyle: { color: c.grid } } },
+      series: [
+        { name: "Live", type: "bar", data: liveVals, itemStyle: { color: c.grey, borderRadius: [4, 4, 0, 0] } },
+        { name: "Rework", type: "bar", data: newVals, itemStyle: { color: c.pink, borderRadius: [4, 4, 0, 0] } },
+      ],
+    });
+  }
+
+  function renderModsPresChart(data, visScores) {
+    var ch = initChart("chart-mods-pres");
+    if (!ch) return;
+    var c = themeColors();
+    var ignoreCl = $("pres-ignore-cl").checked;
+    var combine = $("pres-combine").checked;
+    var pct = $("pres-pct").checked;
+
+    var liveTop = visScores.slice().sort(function (a, b) { return b.live_pp - a.live_pp; }).slice(0, 250);
+    var newTop = visScores.slice().sort(function (a, b) { return b.new_pp - a.new_pp; }).slice(0, 250);
+    var liveMap = {}, newMap = {}, allMods = {};
+
+    liveTop.forEach(function (s) {
+      var list = normalizeModsForChart(s, ignoreCl, combine);
+      if (!list.length) { liveMap.NM = (liveMap.NM || 0) + 1; allMods.NM = true; }
+      list.forEach(function (m) { liveMap[m] = (liveMap[m] || 0) + 1; allMods[m] = true; });
+    });
+    newTop.forEach(function (s) {
+      var list = normalizeModsForChart(s, ignoreCl, combine);
+      if (!list.length) { newMap.NM = (newMap.NM || 0) + 1; allMods.NM = true; }
+      list.forEach(function (m) { newMap[m] = (newMap[m] || 0) + 1; allMods[m] = true; });
+    });
+
+    var keys = Object.keys(allMods).sort(function (a, b) {
+      return ((newMap[b] || 0) + (liveMap[b] || 0)) - ((newMap[a] || 0) + (liveMap[a] || 0));
+    }).slice(0, 12);
+    var nLive = Math.max(1, liveTop.length), nNew = Math.max(1, newTop.length);
+    var liveVals = keys.map(function (k) {
+      var v = liveMap[k] || 0;
+      return pct ? Number(((v / nLive) * 100).toFixed(1)) : v;
+    });
+    var newVals = keys.map(function (k) {
+      var v = newMap[k] || 0;
+      return pct ? Number(((v / nNew) * 100).toFixed(1)) : v;
+    });
+
+    ch.setOption({
+      backgroundColor: "transparent",
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        backgroundColor: c.tooltipBg,
+        borderColor: c.outline,
+        textStyle: { color: c.text },
+        formatter: function (items) {
+          if (!items || !items.length) return "";
+          return "<strong>" + escHtml(items[0].name) + "</strong><br>" + items.map(function (it) {
+            return escHtml(it.seriesName) + ": <strong>" + escHtml(it.value) + (pct ? "%" : "") + "</strong>";
+          }).join("<br>");
+        },
+      },
+      legend: { top: 0, textStyle: { color: c.muted } },
+      grid: { left: 48, right: 14, top: 34, bottom: 36 },
+      xAxis: { type: "category", data: keys, axisLabel: { color: c.muted, interval: 0 } },
+      yAxis: { type: "value", axisLabel: { color: c.muted, formatter: pct ? "{value}%" : "{value}" }, splitLine: { lineStyle: { color: c.grid } } },
+      series: [
+        { name: "Live", type: "bar", data: liveVals, itemStyle: { color: c.grey, borderRadius: [4, 4, 0, 0] } },
+        { name: "Rework", type: "bar", data: newVals, itemStyle: { color: c.pink, borderRadius: [4, 4, 0, 0] } },
+      ],
+    });
+  }
+
   function renderCharts(data, visPlayers) {
     if (typeof echarts === "undefined") return;
     var c = themeColors();
     var players = visPlayers || getVisiblePlayers(data);
+    var scores = getVisibleScores(data);
 
-    // 1. Live vs Rework Scatter
-    var scatter = initChart("chart-scatter");
-    if (scatter) {
-      var maxVal = Math.max(100, Math.max.apply(null, players.map(function (p) { return Math.max(p.live_pp, p.new_pp); }).concat([0]))) * 1.08;
-      scatter.setOption({
+    // 1. Top players: total pp (line curve Live vs Rework)
+    var pLiveSorted = players.slice().sort(function (a, b) { return b.live_pp - a.live_pp; });
+    var pNewSorted = players.slice().sort(function (a, b) { return b.new_pp - a.new_pp; });
+    var pDiffs = players.map(function (p) { return p.pp_diff; });
+    var pAvg = pDiffs.length ? pDiffs.reduce(function (a, b) { return a + b; }, 0) / pDiffs.length : 0;
+    $("sub-chart-p-total").textContent = "Average pp change: " + fmtSignedPp(pAvg) + " pp (" + players.length + " players)";
+
+    var chPTot = initChart("chart-players-total");
+    if (chPTot) {
+      chPTot.setOption({
         backgroundColor: "transparent",
         tooltip: {
-          trigger: "item",
+          trigger: "axis",
           backgroundColor: c.tooltipBg,
           borderColor: c.outline,
           textStyle: { color: c.text },
-          formatter: function (params) {
-            var p = params.data && params.data.raw;
-            if (!p) return "";
-            return "<strong>" + escHtml(p.username) + "</strong> (#" + p.old_rank + " → #" + p.new_rank + ")<br>" +
-              "Live: <strong>" + escHtml(fmtPp(p.live_pp)) + " pp</strong><br>" +
-              "New: <strong>" + escHtml(fmtPp(p.new_pp)) + " pp</strong><br>" +
-              "Diff: <strong>" + escHtml(fmtSignedPp(p.pp_diff)) + " pp (" + p.pp_diff_pct.toFixed(1) + "%)</strong>";
+          formatter: function (items) {
+            if (!items || !items.length) return "";
+            var idx = items[0].dataIndex;
+            var lp = pLiveSorted[idx], np = pNewSorted[idx];
+            return "<strong>Rank #" + (idx + 1) + "</strong><br>" +
+              "Live: <strong>" + escHtml(fmtPp(lp ? lp.live_pp : 0)) + " pp</strong> (" + escHtml(lp ? lp.username : "") + ")<br>" +
+              "Rework: <strong>" + escHtml(fmtPp(np ? np.new_pp : 0)) + " pp</strong> (" + escHtml(np ? np.username : "") + ")";
           },
         },
-        grid: { left: 58, right: 20, top: 20, bottom: 44 },
-        xAxis: {
-          type: "value",
-          name: "Live PP",
-          nameLocation: "middle",
-          nameGap: 28,
-          min: 0,
-          max: Math.ceil(maxVal),
-          axisLabel: { color: c.muted },
-          nameTextStyle: { color: c.muted },
-          splitLine: { lineStyle: { color: c.grid } },
-        },
-        yAxis: {
-          type: "value",
-          name: "Rework PP",
-          min: 0,
-          max: Math.ceil(maxVal),
-          axisLabel: { color: c.muted },
-          nameTextStyle: { color: c.muted },
-          splitLine: { lineStyle: { color: c.grid } },
-        },
+        legend: { top: 0, textStyle: { color: c.muted } },
+        grid: { left: 58, right: 16, top: 34, bottom: 32 },
+        xAxis: { type: "category", data: pNewSorted.map(function (_, i) { return "#" + (i + 1); }), axisLabel: { color: c.muted } },
+        yAxis: { type: "value", axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } } },
         series: [
-          {
-            type: "line",
-            data: [[0, 0], [Math.ceil(maxVal), Math.ceil(maxVal)]],
-            showSymbol: false,
-            silent: true,
-            lineStyle: { type: "dashed", color: c.outline, width: 1.5 },
-          },
-          {
-            type: "scatter",
-            symbolSize: 11,
-            data: players.slice(0, 60).map(function (p) {
-              return {
-                value: [p.live_pp, p.new_pp],
-                raw: p,
-                itemStyle: { color: p.pp_diff > 0.05 ? c.lime : p.pp_diff < -0.05 ? c.pink : c.sky },
-              };
-            }),
-          },
+          { name: "Live", type: "line", smooth: false, showSymbol: players.length <= 20, data: pLiveSorted.map(function (p) { return p.live_pp; }), lineStyle: { color: c.grey, width: 2 }, itemStyle: { color: c.grey } },
+          { name: "Rework", type: "line", smooth: false, showSymbol: players.length <= 20, data: pNewSorted.map(function (p) { return p.new_pp; }), lineStyle: { color: c.pink, width: 2.5 }, itemStyle: { color: c.pink } },
         ],
       });
     }
 
-    // 2. Top Players Live vs Rework Bars
-    var bars = initChart("chart-bars");
-    if (bars) {
-      var top = players.slice(0, 12);
-      bars.setOption({
+    // 2. Top players: pp change histogram (red negative, green positive)
+    var pHist = buildHistogram(pDiffs);
+    $("sub-chart-p-change").textContent = "Each bar displays a range of " + fmtInt(pHist.step) + " pp (x-axis values are lower bounds)";
+    var chPChg = initChart("chart-players-change");
+    if (chPChg) {
+      chPChg.setOption({
         backgroundColor: "transparent",
         tooltip: {
           trigger: "axis",
@@ -772,40 +964,103 @@
           textStyle: { color: c.text },
           formatter: function (items) {
             if (!items || !items.length) return "";
-            var head = "<strong>" + escHtml(items[0].name) + "</strong><br>";
-            return head + items.map(function (it) {
-              return escHtml(it.seriesName) + ": <strong>" + escHtml(fmtPp(it.value)) + " pp</strong>";
-            }).join("<br>");
+            var idx = items[0].dataIndex;
+            var lo = pHist.mins[idx], hi = lo + pHist.step;
+            return "<strong>pp change between " + escHtml(lo) + " and " + escHtml(hi) + "</strong><br>Count: <strong>" + escHtml(pHist.counts[idx]) + "</strong>";
+          },
+        },
+        grid: { left: 42, right: 14, top: 20, bottom: 42 },
+        xAxis: { type: "category", data: pHist.labels, axisLabel: { color: c.muted, rotate: pHist.labels.length > 10 ? 35 : 0 } },
+        yAxis: { type: "value", minInterval: 1, axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } } },
+        series: [{
+          type: "bar",
+          data: pHist.counts.map(function (cnt, i) {
+            return { value: cnt, itemStyle: { color: pHist.mins[i] < 0 ? c.coral : c.lime, borderRadius: [4, 4, 0, 0] } };
+          }),
+        }],
+      });
+    }
+
+    // 3. Top scores: total pp (line curve Live vs Rework)
+    var sLiveSorted = scores.slice().sort(function (a, b) { return b.live_pp - a.live_pp; });
+    var sNewSorted = scores.slice().sort(function (a, b) { return b.new_pp - a.new_pp; });
+    var sDiffs = scores.map(function (s) { return s.pp_diff; });
+    var sAvg = sDiffs.length ? sDiffs.reduce(function (a, b) { return a + b; }, 0) / sDiffs.length : 0;
+    $("sub-chart-s-total").textContent = "Average pp change: " + fmtSignedPp(sAvg) + " pp (" + scores.length + " scores)";
+
+    var chSTot = initChart("chart-scores-total");
+    if (chSTot) {
+      chSTot.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: c.tooltipBg,
+          borderColor: c.outline,
+          textStyle: { color: c.text },
+          formatter: function (items) {
+            if (!items || !items.length) return "";
+            var idx = items[0].dataIndex;
+            var ls = sLiveSorted[idx], ns = sNewSorted[idx];
+            return "<strong>Score #" + (idx + 1) + "</strong><br>" +
+              "Live: <strong>" + escHtml(fmtPp(ls ? ls.live_pp : 0)) + " pp</strong> (" + escHtml(ls ? ls.username : "") + ")<br>" +
+              "Rework: <strong>" + escHtml(fmtPp(ns ? ns.new_pp : 0)) + " pp</strong> (" + escHtml(ns ? ns.username : "") + ")";
           },
         },
         legend: { top: 0, textStyle: { color: c.muted } },
-        grid: { left: 60, right: 16, top: 36, bottom: 56 },
-        xAxis: {
-          type: "category",
-          data: top.map(function (p) { return p.username; }),
-          axisLabel: { color: c.muted, interval: 0, rotate: top.length > 6 ? 28 : 0 },
-        },
-        yAxis: {
-          type: "value",
-          axisLabel: { color: c.muted },
-          splitLine: { lineStyle: { color: c.grid } },
-        },
+        grid: { left: 58, right: 16, top: 34, bottom: 32 },
+        xAxis: { type: "category", data: sNewSorted.map(function (_, i) { return "#" + (i + 1); }), axisLabel: { color: c.muted } },
+        yAxis: { type: "value", axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } } },
         series: [
-          { name: "Live PP", type: "bar", data: top.map(function (p) { return p.live_pp; }), itemStyle: { color: c.sky, borderRadius: [6, 6, 0, 0] } },
-          { name: "Rework PP", type: "bar", data: top.map(function (p) { return p.new_pp; }), itemStyle: { color: c.pink, borderRadius: [6, 6, 0, 0] } },
+          { name: "Live", type: "line", smooth: false, showSymbol: false, data: sLiveSorted.map(function (s) { return s.live_pp; }), lineStyle: { color: c.grey, width: 2 }, itemStyle: { color: c.grey } },
+          { name: "Rework", type: "line", smooth: false, showSymbol: false, data: sNewSorted.map(function (s) { return s.new_pp; }), lineStyle: { color: c.pink, width: 2.5 }, itemStyle: { color: c.pink } },
         ],
       });
     }
 
-    // 3. Dodging Hit Penalty Curve (shown on dodging modes / custom reworks)
+    // 4. Top scores: pp change histogram
+    var sHist = buildHistogram(sDiffs);
+    $("sub-chart-s-change").textContent = "Each bar displays a range of " + fmtInt(sHist.step) + " pp (x-axis values are lower bounds)";
+    var chSChg = initChart("chart-scores-change");
+    if (chSChg) {
+      chSChg.setOption({
+        backgroundColor: "transparent",
+        tooltip: {
+          trigger: "axis",
+          axisPointer: { type: "shadow" },
+          backgroundColor: c.tooltipBg,
+          borderColor: c.outline,
+          textStyle: { color: c.text },
+          formatter: function (items) {
+            if (!items || !items.length) return "";
+            var idx = items[0].dataIndex;
+            var lo = sHist.mins[idx], hi = lo + sHist.step;
+            return "<strong>pp change between " + escHtml(lo) + " and " + escHtml(hi) + "</strong><br>Count: <strong>" + escHtml(sHist.counts[idx]) + "</strong>";
+          },
+        },
+        grid: { left: 42, right: 14, top: 20, bottom: 42 },
+        xAxis: { type: "category", data: sHist.labels, axisLabel: { color: c.muted, rotate: sHist.labels.length > 10 ? 35 : 0 } },
+        yAxis: { type: "value", minInterval: 1, axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } } },
+        series: [{
+          type: "bar",
+          data: sHist.counts.map(function (cnt, i) {
+            return { value: cnt, itemStyle: { color: sHist.mins[i] < 0 ? c.coral : c.lime, borderRadius: [4, 4, 0, 0] } };
+          }),
+        }],
+      });
+    }
+
+    // 5 & 6. Mods distribution & Mods presence
+    renderModsDistChart(data, scores);
+    renderModsPresChart(data, scores);
+
+    // 7. Dodging hit penalty curve (shown on custom rulesets)
     var curveCard = $("card-curve");
     var showCurve = data.group === "custom";
     curveCard.hidden = !showCurve;
     if (showCurve) {
       var curve = initChart("chart-curve");
       if (curve) {
-        var xs = [];
-        var v1 = [], v2 = [], pr5 = [];
+        var xs = [], v1 = [], v2 = [], pr5 = [];
         for (var h = 0; h <= 100; h += 2) {
           xs.push(h);
           v1.push(Number((Math.pow(1 - h / 27769, 4) * 100).toFixed(2)));
@@ -828,22 +1083,8 @@
           },
           legend: { top: 0, textStyle: { color: c.muted } },
           grid: { left: 56, right: 20, top: 38, bottom: 42 },
-          xAxis: {
-            type: "category",
-            name: "Hits taken (misses)",
-            nameLocation: "middle",
-            nameGap: 26,
-            data: xs,
-            axisLabel: { color: c.muted },
-            nameTextStyle: { color: c.muted },
-          },
-          yAxis: {
-            type: "value",
-            min: 0,
-            max: 100,
-            axisLabel: { color: c.muted, formatter: "{value}%" },
-            splitLine: { lineStyle: { color: c.grid } },
-          },
+          xAxis: { type: "category", name: "Hits taken (misses)", nameLocation: "middle", nameGap: 26, data: xs, axisLabel: { color: c.muted }, nameTextStyle: { color: c.muted } },
+          yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: c.muted, formatter: "{value}%" }, splitLine: { lineStyle: { color: c.grid } } },
           series: [
             { name: "Live v1 (27k bullets)", type: "line", smooth: true, showSymbol: false, data: v1, lineStyle: { color: c.coral, width: 2.5 } },
             { name: "Confirmed v2 (3%/hit)", type: "line", smooth: true, showSymbol: false, data: v2, lineStyle: { color: c.pink, width: 3 } },
@@ -854,12 +1095,98 @@
     }
   }
 
+  /* ==================== SCORE CALCULATOR (Existing + Imaginary) ==================== */
+  function extractId(input) {
+    var s = String(input || "").trim();
+    if (!s) return null;
+    if (/^\d+$/.test(s)) return s;
+    var m = s.match(/\/scores\/(?:rx\/|ap\/)?(\d+)/i) ||
+            s.match(/\/beatmaps\/(\d+)/i) ||
+            s.match(/\/b\/(\d+)/i) ||
+            s.match(/#[a-z]+\/(\d+)/i) ||
+            s.match(/(\d{3,})/);
+    return m ? m[1] : null;
+  }
+
+  function ensureScoresIndex() {
+    if (state.scoresIndex) return Promise.resolve(state.scoresIndex);
+    return fetch("/api/scores_index.json")
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (d) { state.scoresIndex = d; return d; });
+  }
+
+  function runExistingScoreCalc() {
+    var out = $("calc-existing-out");
+    var sid = extractId($("calc-score-id").value);
+    if (!sid) {
+      out.hidden = false;
+      out.innerHTML = "";
+      out.appendChild(el("p", "calc-error", "Enter a valid Somtum score link or numeric score ID."));
+      return;
+    }
+    out.hidden = false;
+    out.innerHTML = '<p class="muted">Looking up score #' + escHtml(sid) + "…</p>";
+    ensureScoresIndex()
+      .then(function (idx) {
+        var sc = idx[sid];
+        out.innerHTML = "";
+        if (!sc) {
+          out.appendChild(el("p", "calc-error", "Score #" + sid + " was not found in the ranked top-scores snapshot."));
+          return;
+        }
+        var banner = el("div", "calc-score-banner");
+        var cov = el("img", "score-cover");
+        cov.src = sc.cover || "/favicon-32x32.png";
+        cov.alt = "";
+        banner.appendChild(cov);
+
+        var info = el("div", "score-main");
+        var a = el("a", "score-title", sc.artist + " - " + sc.title + " [" + sc.version + "]");
+        a.href = sc.url; a.target = "_blank"; a.rel = "noopener";
+        info.appendChild(a);
+        var meta = el("div", "score-meta");
+        meta.appendChild(makeFlagEl(sc.country, true));
+        meta.appendChild(el("strong", "", sc.username));
+        meta.appendChild(el("span", "", sc.mode_name));
+        meta.appendChild(el("span", "", sc.accuracy.toFixed(2) + "%"));
+        meta.appendChild(el("span", "", sc.misses + " miss"));
+        meta.appendChild(makeModChips(sc.mods));
+        info.appendChild(meta);
+        banner.appendChild(info);
+        out.appendChild(banner);
+
+        var grid = el("div", "calc-results");
+        var rws = (state.meta && state.meta.reworks) || [];
+        rws.forEach(function (rw) {
+          var val = sc.reworks && sc.reworks[rw.id];
+          if (!val) return;
+          var diff = val.pp - sc.live_pp;
+          var pct = sc.live_pp > 0 ? (diff / sc.live_pp) * 100 : 0;
+          var pillCls = rw.category === "live" ? "pill-live" : rw.category === "confirmed" ? "pill-confirmed" : "pill-community";
+          var card = el("article", "calc-res-card" + (rw.category === "confirmed" ? " is-confirmed" : ""));
+          var head = el("div", "rw-opt-head");
+          head.appendChild(el("span", "status-pill " + pillCls, rw.status_label));
+          if (val.stars) head.appendChild(el("span", "muted num", Number(val.stars).toFixed(2) + "★"));
+          card.appendChild(head);
+          card.appendChild(el("div", "rw-opt-title", rw.short_name));
+          card.appendChild(el("div", "calc-res-pp", fmtPp(val.pp, 1) + " pp"));
+          card.appendChild(makeDiffPill(diff, pct));
+          grid.appendChild(card);
+        });
+        out.appendChild(grid);
+      })
+      .catch(function (err) {
+        out.innerHTML = "";
+        out.appendChild(el("p", "calc-error", "Could not load score index: " + err.message));
+      });
+  }
+
   function populateCalcPresets(data) {
     var sel = $("calc-preset");
     var bms = data.beatmaps || [];
     if (!bms.length) return;
     sel.innerHTML = "";
-    sel.appendChild(el("option", "", "Custom values (or pick a " + data.mode_name + " map)…")).value = "";
+    sel.appendChild(el("option", "", "Choose a played " + data.mode_name + " map…")).value = "";
     bms.slice(0, 80).forEach(function (b, idx) {
       var opt = el("option", "", b.artist + " - " + b.title + " [" + b.version + "] (" + b.stars.toFixed(2) + "★, " + fmtInt(b.objects) + " notes)");
       opt.value = String(idx);
@@ -868,7 +1195,7 @@
     if (PLARA_MOD_MULTS[data.mode]) {
       $("calc-ruleset").value = data.mode;
     }
-    renderCalculator();
+    renderLocalPlaraCards();
   }
 
   function calcPlara(slug, stars, objects, accPct, misses, modsMap, opts) {
@@ -899,24 +1226,33 @@
     return { pp: isFinite(total) && total > 0 ? total : 0, stars: effStars };
   }
 
-  function renderCalculator() {
+  function renderLocalPlaraCards(overrideStars, overrideObjects, statusNote) {
     var slug = $("calc-ruleset").value;
-    var stars = parseFloat($("calc-stars").value) || 0;
-    var objects = parseInt($("calc-objects").value, 10) || 1;
-    var acc = parseFloat($("calc-acc").value) || 0;
+    if (OFFICIAL_MODES[slug]) return;
+    var stars = overrideStars != null ? overrideStars : (parseFloat($("calc-stars").value) || 0);
+    var objects = overrideObjects != null ? overrideObjects : (parseInt($("calc-objects").value, 10) || 1);
+    var acc = parseFloat($("calc-acc").value);
+    if (!isFinite(acc)) acc = 100;
     var misses = parseInt($("calc-misses").value, 10) || 0;
 
     var base = calcPlara(slug, stars, objects, acc, misses, state.calcMods, {});
     var scenarios = [
       { label: "Live (Pla-ra v1)", pill: "Live", pillCls: "pill-live", note: "Current production formula", opts: {} },
       { label: "Upcoming: Pla-ra v2", pill: "Confirmed", pillCls: "pill-confirmed", confirmed: true, note: "Dodging 3%/hit + 2,000-note length cap", opts: { dodgingHitCost: 0.03, dodgingLengthCap: 2000 } },
-      { label: "PR: Touhosu Scale 0.055", pill: "Community / PR", pillCls: "pill-community", note: "Pla-ra v2 + touhosu scale 0.055", opts: { dodgingHitCost: 0.03, dodgingLengthCap: 2000, touhosuScale: 0.055 } },
-      { label: "PR: Dodging 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Dodging 5%/hit + 2,000-note length cap", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000 } },
-      { label: "PR: Scale 0.055 + 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Combined touhosu 0.055 scale + 5%/hit", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000, touhosuScale: 0.055 } },
     ];
+    if (slug === "touhosu") {
+      scenarios.push({ label: "PR: Touhosu Scale 0.055", pill: "Community / PR", pillCls: "pill-community", note: "Pla-ra v2 + touhosu scale 0.055", opts: { dodgingHitCost: 0.03, dodgingLengthCap: 2000, touhosuScale: 0.055 } });
+    }
+    if (DODGING[slug]) {
+      scenarios.push({ label: "PR: Dodging 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Dodging 5%/hit + 2,000-note length cap", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000 } });
+    }
+    if (slug === "touhosu") {
+      scenarios.push({ label: "PR: Scale 0.055 + 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Combined touhosu 0.055 scale + 5%/hit", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000, touhosuScale: 0.055 } });
+    }
 
     var wrap = $("calc-results");
     wrap.innerHTML = "";
+    if (statusNote) $("calc-imag-status").textContent = statusNote;
     scenarios.forEach(function (sc) {
       var res = calcPlara(slug, stars, objects, acc, misses, state.calcMods, sc.opts);
       var diff = res.pp - base.pp;
@@ -933,6 +1269,99 @@
       card.appendChild(el("div", "calc-res-meta", sc.note));
       wrap.appendChild(card);
     });
+  }
+
+  function runImaginaryScoreCalc() {
+    var slug = $("calc-ruleset").value;
+    var bid = extractId($("calc-beatmap").value);
+    var accInput = parseFloat($("calc-acc").value);
+    var acc = isFinite(accInput) ? Math.max(0, Math.min(100, accInput)) : 100;
+    var misses = Math.max(0, parseInt($("calc-misses").value, 10) || 0);
+    var combo = parseInt($("calc-combo").value, 10);
+    var speed = parseFloat($("calc-speed").value);
+    var n100 = parseInt($("calc-100").value, 10);
+    var n50 = parseInt($("calc-50").value, 10);
+
+    var activeMods = Object.keys(state.calcMods).filter(function (m) { return state.calcMods[m]; });
+    var statusEl = $("calc-imag-status");
+
+    if (!bid) {
+      if (!OFFICIAL_MODES[slug]) {
+        renderLocalPlaraCards(null, null, "Calculated from manual stars / notes.");
+      } else {
+        statusEl.textContent = "Enter a beatmap link or ID for official modes.";
+      }
+      return;
+    }
+
+    statusEl.textContent = "Calculating beatmap #" + bid + "…";
+    var qs;
+    if (OFFICIAL_MODES[slug]) {
+      var modeMap = { osu: "osu", taiko: "taiko", catch: "fruits", mania: "mania" };
+      qs = "mode=" + encodeURIComponent(modeMap[slug]) +
+        "&mods=" + encodeURIComponent(activeMods.join(",")) +
+        "&acc=" + encodeURIComponent((acc / 100).toFixed(4)) +
+        "&misses=" + encodeURIComponent(misses);
+      if (isFinite(combo) && combo > 0) qs += "&combo=" + encodeURIComponent(combo);
+    } else {
+      var modObjs = activeMods.map(function (a) {
+        if ((a === "DT" || a === "NC" || a === "HT" || a === "DC") && isFinite(speed) && speed >= 0.5 && speed <= 2.0) {
+          return { acronym: a, settings: { speed_change: speed } };
+        }
+        return { acronym: a };
+      });
+      qs = "custom=" + encodeURIComponent(slug) +
+        "&mods=" + encodeURIComponent(JSON.stringify(modObjs)) +
+        "&acc=" + encodeURIComponent((acc / 100).toFixed(4)) +
+        "&misses=" + encodeURIComponent(misses);
+    }
+
+    fetch("/api/calc/beatmaps/" + encodeURIComponent(bid) + "/tomyum-pp?" + qs)
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (ans) {
+        if (!OFFICIAL_MODES[slug]) {
+          var st = Number(ans.stars || 0);
+          var obj = Number(ans.objects || 0);
+          if (st > 0 && obj > 0) {
+            $("calc-stars").value = st.toFixed(2);
+            $("calc-objects").value = obj;
+            // Derive accuracy from 100/50/miss counts if provided
+            if (isFinite(n100) || isFinite(n50)) {
+              var c100 = isFinite(n100) ? n100 : 0;
+              var c50 = isFinite(n50) ? n50 : 0;
+              var c300 = Math.max(0, obj - c100 - c50 - misses);
+              var derivedAcc = ((300 * c300 + 100 * c100 + 50 * c50) / (300 * obj)) * 100;
+              $("calc-acc").value = derivedAcc.toFixed(2);
+            }
+            renderLocalPlaraCards(st, obj, "Live beatmap #" + bid + ": " + st.toFixed(2) + "★, " + fmtInt(obj) + " notes");
+          } else {
+            renderLocalPlaraCards(null, null, ans.reason || "Using manual stars / notes.");
+          }
+          return;
+        }
+        // Official mode result card
+        var wrap = $("calc-results");
+        wrap.innerHTML = "";
+        var res0 = (ans.results && ans.results[0]) || null;
+        var pp = res0 && res0.pp != null ? Number(res0.pp) : 0;
+        var card = el("article", "calc-res-card is-confirmed");
+        var head = el("div", "rw-opt-head");
+        head.appendChild(el("span", "status-pill pill-live", "Live Server PP"));
+        if (ans.stars) head.appendChild(el("span", "muted num", Number(ans.stars).toFixed(2) + "★"));
+        card.appendChild(head);
+        card.appendChild(el("div", "rw-opt-title", slug + " · Beatmap #" + bid));
+        card.appendChild(el("div", "calc-res-pp", fmtPp(pp, 1) + " pp"));
+        card.appendChild(el("div", "calc-res-meta", "Max combo: " + fmtInt(ans.maxCombo || 0) + " · Objects: " + fmtInt(ans.objects || 0)));
+        wrap.appendChild(card);
+        statusEl.textContent = "Calculated live for beatmap #" + bid;
+      })
+      .catch(function (err) {
+        if (!OFFICIAL_MODES[slug]) {
+          renderLocalPlaraCards(null, null, "Live lookup unavailable (" + err.message + "); using manual stars / notes.");
+        } else {
+          statusEl.textContent = "Calculation failed: " + err.message;
+        }
+      });
   }
 
   function renderInfoTab(rw) {
@@ -1000,7 +1429,9 @@
     var host = location.hostname.indexOf("blueskychan.dev") !== -1 ? "osu.blueskychan.dev" : "osu.somtum.fun";
     $("pm-avatar").src = player.avatar;
     $("pm-name").textContent = player.username;
-    $("pm-country").textContent = player.country || "XX";
+    var flagWrap = $("pm-flag-wrap");
+    flagWrap.innerHTML = "";
+    flagWrap.appendChild(makeFlagEl(player.country, false));
     $("pm-profile-link").href = "https://" + host + "/users/" + player.user_id;
     var rw = getRework(state.reworkId);
     $("pm-sub").textContent = data.mode_name + " · " + (rw ? rw.name : "");
@@ -1080,8 +1511,7 @@
         textStyle: { color: c.text },
         formatter: function (items) {
           if (!items || !items.length) return "";
-          var idx = items[0].dataIndex;
-          var sc = top[idx];
+          var sc = top[items[0].dataIndex];
           return "<strong>" + escHtml(sc.title + " [" + sc.version + "]") + "</strong><br>" +
             "Live: <strong>" + escHtml(fmtPp(sc.live_pp)) + " pp</strong><br>" +
             "New: <strong>" + escHtml(fmtPp(sc.new_pp)) + " pp</strong> (" + escHtml(fmtSignedPp(sc.pp_diff)) + " pp)";
@@ -1089,18 +1519,10 @@
       },
       legend: { top: 0, textStyle: { color: c.muted } },
       grid: { left: 54, right: 14, top: 32, bottom: 26 },
-      xAxis: {
-        type: "category",
-        data: top.map(function (_, i) { return "#" + (i + 1); }),
-        axisLabel: { color: c.muted },
-      },
-      yAxis: {
-        type: "value",
-        axisLabel: { color: c.muted },
-        splitLine: { lineStyle: { color: c.grid } },
-      },
+      xAxis: { type: "category", data: top.map(function (_, i) { return "#" + (i + 1); }), axisLabel: { color: c.muted } },
+      yAxis: { type: "value", axisLabel: { color: c.muted }, splitLine: { lineStyle: { color: c.grid } } },
       series: [
-        { name: "Live PP", type: "bar", data: top.map(function (s) { return s.live_pp; }), itemStyle: { color: c.sky, borderRadius: [5, 5, 0, 0] } },
+        { name: "Live PP", type: "bar", data: top.map(function (s) { return s.live_pp; }), itemStyle: { color: c.grey, borderRadius: [5, 5, 0, 0] } },
         { name: "New PP", type: "bar", data: top.map(function (s) { return s.new_pp; }), itemStyle: { color: c.pink, borderRadius: [5, 5, 0, 0] } },
       ],
     });
@@ -1126,7 +1548,7 @@
       state.view = btn.getAttribute("data-view");
       renderViewTabs();
       if (state.view === "charts" && state.currentData) renderCharts(state.currentData);
-      if (state.view === "calculator") renderCalculator();
+      if (state.view === "calculator") renderLocalPlaraCards();
       syncHash();
     });
 
@@ -1160,17 +1582,61 @@
       if (state.currentData) renderTopScores(state.currentData);
     });
 
+    // Mods chart switches
+    ["dist-ignore-cl", "dist-combine", "dist-pct"].forEach(function (id) {
+      $(id).addEventListener("change", function () {
+        if (state.currentData) renderModsDistChart(state.currentData, getVisibleScores(state.currentData));
+      });
+    });
+    ["pres-ignore-cl", "pres-combine", "pres-pct"].forEach(function (id) {
+      $(id).addEventListener("change", function () {
+        if (state.currentData) renderModsPresChart(state.currentData, getVisibleScores(state.currentData));
+      });
+    });
+
+    // Existing score calculator
+    $("calc-existing-run").addEventListener("click", runExistingScoreCalc);
+    $("calc-score-id").addEventListener("keydown", function (e) {
+      if (e.key === "Enter") runExistingScoreCalc();
+    });
+    $("calc-existing-reset").addEventListener("click", function () {
+      $("calc-score-id").value = "";
+      $("calc-existing-out").hidden = true;
+      $("calc-existing-out").innerHTML = "";
+    });
+
+    // Imaginary score calculator
+    $("calc-imag-run").addEventListener("click", runImaginaryScoreCalc);
+    $("calc-imag-reset").addEventListener("click", function () {
+      $("calc-beatmap").value = "";
+      $("calc-combo").value = "";
+      $("calc-acc").value = "100";
+      $("calc-misses").value = "0";
+      $("calc-100").value = "";
+      $("calc-50").value = "";
+      $("calc-large-tick").value = "";
+      $("calc-slider-tail").value = "";
+      $("calc-speed").value = "";
+      $("calc-imag-status").textContent = "";
+      state.calcMods = {};
+      $("calc-mods").querySelectorAll(".filter-chip").forEach(function (b) {
+        b.classList.remove("is-selected");
+        b.setAttribute("aria-pressed", "false");
+      });
+      renderLocalPlaraCards();
+    });
     ["calc-ruleset", "calc-stars", "calc-objects", "calc-acc", "calc-misses"].forEach(function (id) {
-      $(id).addEventListener("input", renderCalculator);
-      $(id).addEventListener("change", renderCalculator);
+      $(id).addEventListener("input", function () { renderLocalPlaraCards(); });
+      $(id).addEventListener("change", function () { renderLocalPlaraCards(); });
     });
     $("calc-preset").addEventListener("change", function (e) {
       var idx = parseInt(e.target.value, 10);
       var bms = (state.currentData && state.currentData.beatmaps) || [];
       if (!isNaN(idx) && bms[idx]) {
+        $("calc-beatmap").value = bms[idx].beatmap_id;
         $("calc-stars").value = bms[idx].stars;
         $("calc-objects").value = bms[idx].objects;
-        renderCalculator();
+        renderLocalPlaraCards(bms[idx].stars, bms[idx].objects, "Loaded preset beatmap #" + bms[idx].beatmap_id);
       }
     });
     $("calc-mods").addEventListener("click", function (e) {
@@ -1180,7 +1646,7 @@
       state.calcMods[mod] = !state.calcMods[mod];
       btn.classList.toggle("is-selected", state.calcMods[mod]);
       btn.setAttribute("aria-pressed", state.calcMods[mod] ? "true" : "false");
-      renderCalculator();
+      renderLocalPlaraCards();
     });
 
     $("pm-close").addEventListener("click", closePlayerModal);
@@ -1214,12 +1680,12 @@
       .then(function (meta) {
         state.meta = meta;
         $("snap-chip-text").textContent = "Snapshot " + (meta.generated_at || "").replace("T", " ").replace("Z", " UTC");
-        $("footer-meta").textContent = (meta.data_source || "Public unrestricted rankings") + " · Snapshot " + (meta.generated_at || "");
+        $("footer-meta").textContent = "Snapshot " + (meta.generated_at || "").replace("T", " ").replace("Z", " UTC");
         renderHistoricTable();
         renderViewTabs();
         var initRw = getRework(state.reworkId) || meta.reworks[0];
         selectRework(initRw.id, state.mode);
-        renderCalculator();
+        renderLocalPlaraCards();
       })
       .catch(function (err) {
         $("snap-chip-text").textContent = "Load failed";

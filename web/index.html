@@ -16,9 +16,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..600,0..1,0&family=Noto+Sans+Thai:wght@400;500;600;700&family=Roboto+Flex:opsz,wght@8..144,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4">
+  <link rel="stylesheet" href="/style.css?v=5">
   <script defer src="/echarts.min.js"></script>
-  <script defer src="/app.js?v=4"></script>
+  <script defer src="/app.js?v=5"></script>
 </head>
 <body>
   <header class="app-bar">
@@ -261,106 +261,240 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW 3: IMPACT CHARTS ==================== -->
+    <!-- ==================== VIEW 3: CHARTS (Huis-style 6-chart suite) ==================== -->
     <section id="view-charts" class="charts-stack" hidden>
       <div class="grid-2">
-        <section class="m3-card" aria-labelledby="h-chart-scatter">
+        <section class="m3-card" aria-labelledby="h-chart-p-total">
           <div class="card-head">
             <div>
-              <h2 id="h-chart-scatter" class="section-title">Live vs Rework PP</h2>
-              <p class="section-sub">Points above the dashed diagonal gained PP; below lost PP</p>
+              <h2 id="h-chart-p-total" class="section-title">Top players: total pp</h2>
+              <p class="section-sub" id="sub-chart-p-total">Average pp change: —</p>
             </div>
           </div>
-          <div class="chart-box" id="chart-scatter"></div>
+          <div class="chart-box" id="chart-players-total"></div>
         </section>
 
-        <section class="m3-card" aria-labelledby="h-chart-bars">
+        <section class="m3-card" aria-labelledby="h-chart-p-change">
           <div class="card-head">
             <div>
-              <h2 id="h-chart-bars" class="section-title">Top Players: Live vs Rework</h2>
-              <p class="section-sub">Side-by-side total PP shift for top ranked players</p>
+              <h2 id="h-chart-p-change" class="section-title">Top players: pp change</h2>
+              <p class="section-sub" id="sub-chart-p-change">Distribution of player total pp differences</p>
             </div>
           </div>
-          <div class="chart-box" id="chart-bars"></div>
+          <div class="chart-box" id="chart-players-change"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-chart-s-total">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-s-total" class="section-title">Top scores: total pp</h2>
+              <p class="section-sub" id="sub-chart-s-total">Average pp change: —</p>
+            </div>
+          </div>
+          <div class="chart-box" id="chart-scores-total"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-chart-s-change">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-s-change" class="section-title">Top scores: pp change</h2>
+              <p class="section-sub" id="sub-chart-s-change">Distribution of individual score pp differences</p>
+            </div>
+          </div>
+          <div class="chart-box" id="chart-scores-change"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-chart-m-dist">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-m-dist" class="section-title">Top scores: mods distribution</h2>
+              <p class="section-sub">How often each mod combination appears in top scores</p>
+            </div>
+          </div>
+          <div class="switch-list" id="dist-switches">
+            <label class="m3-switch"><input type="checkbox" id="dist-ignore-cl" checked><span class="sw-track"></span><span>Ignore Classic mod</span></label>
+            <label class="m3-switch"><input type="checkbox" id="dist-combine"><span class="sw-track"></span><span>Combine equivalent mods</span></label>
+            <label class="m3-switch"><input type="checkbox" id="dist-pct"><span class="sw-track"></span><span>Show as percentages</span></label>
+          </div>
+          <div class="chart-box" id="chart-mods-dist"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-chart-m-pres">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-m-pres" class="section-title">Top scores: mods presence</h2>
+              <p class="section-sub">How often each individual mod is present in top scores</p>
+            </div>
+          </div>
+          <div class="switch-list" id="pres-switches">
+            <label class="m3-switch"><input type="checkbox" id="pres-ignore-cl" checked><span class="sw-track"></span><span>Ignore Classic mod</span></label>
+            <label class="m3-switch"><input type="checkbox" id="pres-combine"><span class="sw-track"></span><span>Combine equivalent mods</span></label>
+            <label class="m3-switch"><input type="checkbox" id="pres-pct"><span class="sw-track"></span><span>Show as percentages</span></label>
+          </div>
+          <div class="chart-box" id="chart-mods-pres"></div>
         </section>
       </div>
 
       <section class="m3-card" id="card-curve" aria-labelledby="h-chart-curve">
         <div class="card-head">
           <div>
-            <h2 id="h-chart-curve" class="section-title">Dodging Hit Penalty Curve (0–100 Hits)</h2>
-            <p class="section-sub">Why Pla-ra v1 broke on 27,000-bullet maps vs Confirmed v2 (3%/hit) and Community PR (5%/hit)</p>
+            <h2 id="h-chart-curve" class="section-title">Dodging hit penalty curve (0–100 hits)</h2>
+            <p class="section-sub">Share of pp kept as hits taken increase on a 27k-bullet map</p>
           </div>
         </div>
         <div class="chart-box" id="chart-curve"></div>
       </section>
     </section>
 
-    <!-- ==================== VIEW 4: INTERACTIVE SCORE CALCULATOR ==================== -->
-    <section id="view-calculator" class="m3-card" aria-labelledby="h-calc" hidden>
-      <div class="card-head">
-        <div>
-          <h2 id="h-calc" class="section-title">Pla-ra PP Rework Calculator</h2>
-          <p class="section-sub">Instantly compare Live (v1), Upcoming Confirmed (v2), and Community PR proposals on any map or custom stats</p>
+    <!-- ==================== VIEW 4: SCORE CALCULATOR (Existing + Imaginary) ==================== -->
+    <section id="view-calculator" class="charts-stack" hidden>
+      <!-- Existing Score Recalculator -->
+      <section class="m3-card" aria-labelledby="h-calc-existing">
+        <div class="card-head">
+          <div>
+            <h2 id="h-calc-existing" class="section-title">Recalculate an existing score</h2>
+            <p class="section-sub">Paste a Somtum score link or score ID (no login required)</p>
+          </div>
         </div>
-      </div>
+        <div class="calc-existing-bar">
+          <div class="field-group grow">
+            <label for="calc-score-id">Score <span class="req">*</span> <span class="muted">Can be either a link or an ID (e.g. 44432 or https://osu.somtum.fun/scores/44432)</span></label>
+            <input type="text" id="calc-score-id" class="m3-input full-w" placeholder="Score link or ID…" autocomplete="off">
+          </div>
+          <div class="btn-row">
+            <button type="button" id="calc-existing-run" class="m3-btn m3-btn-primary m3-press">Recalculate</button>
+            <button type="button" id="calc-existing-reset" class="m3-btn m3-btn-tonal m3-press">Reset</button>
+          </div>
+        </div>
+        <div id="calc-existing-out" class="calc-out-wrap" hidden></div>
+      </section>
 
-      <div class="calc-layout">
-        <div class="calc-inputs">
-          <div class="field-group">
-            <label for="calc-ruleset">Custom Ruleset</label>
-            <select id="calc-ruleset" class="m3-select full-w">
-              <option value="touhosu">touhosu (Dodging · scale 0.071)</option>
-              <option value="bosu">bosu (Dodging · scale 0.071)</option>
-              <option value="sentakki">sentakki (scale 0.105)</option>
-              <option value="osuspace">osu!space (own stars)</option>
-              <option value="rush">rush! (scale 0.109)</option>
-              <option value="hishigata">hishigata (scale 0.123)</option>
-              <option value="tau">tau (own stars)</option>
-              <option value="fpsosu">FPSosu (own stars)</option>
-              <option value="keybosu">keybosu! (scale 0.173)</option>
-            </select>
+      <!-- Imaginary Score Recalculator -->
+      <section class="m3-card" aria-labelledby="h-calc-imag">
+        <div class="card-head">
+          <div>
+            <h2 id="h-calc-imag" class="section-title">Recalculate an imaginary score</h2>
+            <p class="section-sub">Test any beatmap link/ID or played map across Live, Confirmed and Community PRs</p>
+          </div>
+        </div>
+
+        <div class="calc-imag-form">
+          <div class="calc-row-2">
+            <div class="field-group">
+              <label for="calc-beatmap">Beatmap <span class="req">*</span> <span class="muted">Link or beatmap ID</span></label>
+              <input type="text" id="calc-beatmap" class="m3-input full-w" placeholder="e.g. 4691635 or https://osu.somtum.fun/b/4691635" value="2496720">
+            </div>
+            <div class="field-group">
+              <label for="calc-ruleset">Gamemode <span class="muted">Overwrites gamemode in link</span></label>
+              <select id="calc-ruleset" class="m3-select full-w">
+                <optgroup label="Custom Rulesets (Pla-ra)">
+                  <option value="touhosu">touhosu</option>
+                  <option value="bosu">bosu</option>
+                  <option value="sentakki">sentakki</option>
+                  <option value="osuspace">osu!space</option>
+                  <option value="rush">rush!</option>
+                  <option value="hishigata">hishigata</option>
+                  <option value="tau">tau</option>
+                  <option value="fpsosu">FPSosu</option>
+                  <option value="keybosu">keybosu!</option>
+                </optgroup>
+                <optgroup label="Official Modes">
+                  <option value="osu">osu!standard</option>
+                  <option value="taiko">osu!taiko</option>
+                  <option value="catch">osu!catch</option>
+                  <option value="mania">osu!mania</option>
+                </optgroup>
+              </select>
+            </div>
           </div>
 
           <div class="field-group" id="calc-preset-wrap">
-            <label for="calc-preset">Load Played Beatmap Preset</label>
+            <label for="calc-preset">Quick-fill from played beatmaps</label>
             <select id="calc-preset" class="m3-select full-w">
-              <option value="">Custom values…</option>
+              <option value="">Choose a played map…</option>
             </select>
           </div>
 
-          <div class="calc-num-grid">
-            <div class="field-group">
-              <label for="calc-stars">Stars (with mods)</label>
-              <input type="number" id="calc-stars" class="m3-input" step="0.01" min="0" max="50" value="17.21">
-            </div>
-            <div class="field-group">
-              <label for="calc-objects">Judged Notes (N)</label>
-              <input type="number" id="calc-objects" class="m3-input" step="1" min="1" max="500000" value="27769">
-            </div>
-            <div class="field-group">
-              <label for="calc-acc">Accuracy (%)</label>
-              <input type="number" id="calc-acc" class="m3-input" step="0.01" min="0" max="100" value="99.31">
-            </div>
-            <div class="field-group">
-              <label for="calc-misses">Misses / Hits Taken</label>
-              <input type="number" id="calc-misses" class="m3-input" step="1" min="0" max="500000" value="191">
+          <div class="field-group">
+            <span class="field-label">Mods</span>
+            <div class="mod-toggles" id="calc-mods">
+              <button type="button" class="filter-chip is-selected m3-press" data-mod="NF" aria-pressed="true">NF</button>
+              <button type="button" class="filter-chip is-selected m3-press" data-mod="DT" aria-pressed="true">DT</button>
+              <button type="button" class="filter-chip m3-press" data-mod="NC" aria-pressed="false">NC</button>
+              <button type="button" class="filter-chip m3-press" data-mod="HT" aria-pressed="false">HT</button>
+              <button type="button" class="filter-chip is-selected m3-press" data-mod="HD" aria-pressed="true">HD</button>
+              <button type="button" class="filter-chip m3-press" data-mod="HR" aria-pressed="false">HR</button>
+              <button type="button" class="filter-chip m3-press" data-mod="EZ" aria-pressed="false">EZ</button>
+              <button type="button" class="filter-chip m3-press" data-mod="FL" aria-pressed="false">FL</button>
+              <button type="button" class="filter-chip m3-press" data-mod="SD" aria-pressed="false">SD</button>
+              <button type="button" class="filter-chip m3-press" data-mod="RX" aria-pressed="false">RX</button>
+              <button type="button" class="filter-chip m3-press" data-mod="AP" aria-pressed="false">AP</button>
             </div>
           </div>
 
-          <div class="field-group">
-            <span class="field-label">Mods (multipliers &amp; NF penalty)</span>
-            <div class="mod-toggles" id="calc-mods">
-              <button type="button" class="filter-chip is-selected m3-press" data-mod="NF" aria-pressed="true">NF</button>
-              <button type="button" class="filter-chip is-selected m3-press" data-mod="HD" aria-pressed="true">HD (×1.05)</button>
-              <button type="button" class="filter-chip m3-press" data-mod="EZ" aria-pressed="false">EZ (×0.50)</button>
-              <button type="button" class="filter-chip m3-press" data-mod="FL" aria-pressed="false">FL (×1.10)</button>
+          <div class="calc-row-4">
+            <div class="field-group">
+              <label for="calc-speed">Rate speed <span class="muted">(DT/HT)</span></label>
+              <input type="number" id="calc-speed" class="m3-input full-w" step="0.05" min="0.5" max="2.0" placeholder="Default (1.5 / 0.75)" value="2.0">
             </div>
+            <div class="field-group">
+              <label for="calc-combo">Max combo</label>
+              <input type="number" id="calc-combo" class="m3-input full-w" min="0" placeholder="Defaults to max combo">
+            </div>
+            <div class="field-group">
+              <label for="calc-acc">Accuracy (%)</label>
+              <input type="number" id="calc-acc" class="m3-input full-w" step="0.01" min="0" max="100" value="99.31">
+            </div>
+            <div class="field-group">
+              <label for="calc-misses">Miss count / hits</label>
+              <input type="number" id="calc-misses" class="m3-input full-w" step="1" min="0" max="500000" value="191">
+            </div>
+          </div>
+
+          <p class="calc-hint muted">Optional hit counts (if 100/50 counts are set, accuracy is derived from them for official modes; stars &amp; notes auto-fetch from the beatmap when blank):</p>
+
+          <div class="calc-row-4">
+            <div class="field-group">
+              <label for="calc-100">100 count</label>
+              <input type="number" id="calc-100" class="m3-input full-w" min="0" placeholder="100 count">
+            </div>
+            <div class="field-group">
+              <label for="calc-50">50 count</label>
+              <input type="number" id="calc-50" class="m3-input full-w" min="0" placeholder="50 count">
+            </div>
+            <div class="field-group">
+              <label for="calc-large-tick">Large tick misses</label>
+              <input type="number" id="calc-large-tick" class="m3-input full-w" min="0" placeholder="Large tick misses">
+            </div>
+            <div class="field-group">
+              <label for="calc-slider-tail">Slider tail misses</label>
+              <input type="number" id="calc-slider-tail" class="m3-input full-w" min="0" placeholder="Slider tail misses">
+            </div>
+          </div>
+
+          <details class="manual-override">
+            <summary class="muted">Manual Stars / Notes override (optional)</summary>
+            <div class="calc-row-2" style="margin-top:10px">
+              <div class="field-group">
+                <label for="calc-stars">Stars override</label>
+                <input type="number" id="calc-stars" class="m3-input full-w" step="0.01" min="0" max="50" value="17.21">
+              </div>
+              <div class="field-group">
+                <label for="calc-objects">Notes (N) override</label>
+                <input type="number" id="calc-objects" class="m3-input full-w" step="1" min="1" max="500000" value="27769">
+              </div>
+            </div>
+          </details>
+
+          <div class="btn-row">
+            <button type="button" id="calc-imag-run" class="m3-btn m3-btn-primary m3-press">Recalculate</button>
+            <button type="button" id="calc-imag-reset" class="m3-btn m3-btn-tonal m3-press">Reset</button>
+            <span id="calc-imag-status" class="muted" style="align-self:center;font-size:13px"></span>
           </div>
         </div>
 
         <div class="calc-results" id="calc-results"></div>
-      </div>
+      </section>
     </section>
 
     <!-- ==================== VIEW 5: CHANGELOG, PRs & HISTORY ==================== -->
@@ -443,7 +577,7 @@
           <div>
             <div class="pm-title-row">
               <h2 id="pm-name" class="section-title">—</h2>
-              <span class="country-tag" id="pm-country">—</span>
+              <span id="pm-flag-wrap"></span>
               <a id="pm-profile-link" class="pr-link m3-press" href="#" target="_blank" rel="noopener">
                 <span class="msr" aria-hidden="true">open_in_new</span>
                 <span>Profile</span>

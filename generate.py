@@ -116,7 +116,7 @@ def compute_tomyum_accuracy(mode: int, n300: int, n100: int, n50: int, nmiss: in
     return (300 * (ngeki + n300) + 200 * nkatu + 100 * n100 + 50 * n50) / (300 * tot) * 100.0 if tot > 0 else 100.0
 
 
-def format_mod_chips(raw_mods: Any) -> list[str]:
+def format_mod_chips(raw_mods: Any, include_classic: bool = False) -> list[str]:
     if not isinstance(raw_mods, list):
         return []
     out: list[str] = []
@@ -124,7 +124,7 @@ def format_mod_chips(raw_mods: Any) -> list[str]:
         if not isinstance(m, dict):
             continue
         acr = m.get("acronym")
-        if not acr or acr == "CL":
+        if not acr or (not include_classic and acr == "CL"):
             continue
         settings = m.get("settings") if isinstance(m.get("settings"), dict) else {}
         if acr in ("DT", "NC", "HT", "DC") and "speed_change" in settings:
@@ -134,6 +134,12 @@ def format_mod_chips(raw_mods: Any) -> list[str]:
                 continue
         out.append(str(acr))
     return out
+
+
+def raw_mod_acronyms(raw_mods: Any) -> list[str]:
+    if not isinstance(raw_mods, list):
+        return []
+    return [str(m["acronym"]).upper() for m in raw_mods if isinstance(m, dict) and m.get("acronym")]
 
 
 def avatar_url(site_host: str, user_id: int) -> str:
@@ -335,7 +341,7 @@ def build_official_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
           AND NOT JSON_CONTAINS(COALESCE(JSON_EXTRACT(s.data, '$.mods[*].acronym'), JSON_ARRAY()), '"RX"')
           AND NOT JSON_CONTAINS(COALESCE(JSON_EXTRACT(s.data, '$.mods[*].acronym'), JSON_ARRAY()), '"AP"')
         ORDER BY s.pp DESC, s.id ASC
-        LIMIT 120;
+        LIMIT 250;
     """)
 
     def parse_osu_score(r: dict[str, str | None]) -> dict[str, Any]:
@@ -359,6 +365,7 @@ def build_official_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
             "version": r["version"] or "",
             "cover": cover_url(site_host, sid),
             "mods": format_mod_chips(d.get("mods")),
+            "mods_all": raw_mod_acronyms(d.get("mods")),
             "accuracy": round(parse_float(r["accuracy"]) * 100.0, 2),
             "misses": parse_int(st.get("miss")),
             "objects": parse_int(r["objects"]),
@@ -372,7 +379,7 @@ def build_official_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
             "url": f"https://{site_host}/scores/{scid}",
         }
 
-    top_scores = [parse_osu_score(r) for r in score_rows[:100]]
+    top_scores = [parse_osu_score(r) for r in score_rows[:250]]
 
     # Per-player top 30 best-per-map plays for top 50 active + top 30 overall players
     player_scores: dict[str, list[dict[str, Any]]] = {}
@@ -511,7 +518,7 @@ def build_relax_ap_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
         WHERE s.Mode = {tm} AND s.HeldAt IS NULL AND s.PpHeld = 0 AND s.OffBoard = 0
           AND s.Passed = 1 AND s.Status IN (1, 2) AND s.Pp > 0 AND bs.approved IN (1, 2)
         ORDER BY s.Pp DESC, s.Id ASC
-        LIMIT 120;
+        LIMIT 250;
     """)
 
     def parse_ty_score(r: dict[str, str | None]) -> dict[str, Any]:
@@ -540,6 +547,7 @@ def build_relax_ap_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
             "version": r["version"] or "",
             "cover": cover_url(site_host, sid),
             "mods": decode_mod_bits(parse_int(r["Mods"])),
+            "mods_all": decode_mod_bits(parse_int(r["Mods"])),
             "accuracy": round(acc, 2),
             "misses": parse_int(r["CountMiss"]),
             "objects": parse_int(r["objects"]),
@@ -553,7 +561,7 @@ def build_relax_ap_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
             "url": url,
         }
 
-    top_scores = [parse_ty_score(r) for r in score_rows[:100]]
+    top_scores = [parse_ty_score(r) for r in score_rows[:250]]
 
     player_scores: dict[str, list[dict[str, Any]]] = {}
     top_player_ids = list(dict.fromkeys(active_ids[:50] + all_ids[:30]))
@@ -743,6 +751,7 @@ def load_custom_rulesets_and_scores(db: SqlRunner, site_host: str, plara_url: st
             "osu_stars": round(parse_float(r["osu_stars"]), 2),
             "osu_objects": parse_int(r["osu_objects"]),
             "mods": format_mod_chips(mods_raw),
+            "mods_all": raw_mod_acronyms(mods_raw),
             "acronyms": acronyms,
             "accuracy": acc,
             "misses": misses,
@@ -810,6 +819,7 @@ def build_custom_rework_mode(
             "version": s["version"],
             "cover": s["cover"],
             "mods": s["mods"],
+            "mods_all": s.get("mods_all") or s["acronyms"],
             "acronyms": s["acronyms"],
             "accuracy": round(s["accuracy"] * 100.0, 2),
             "misses": s["misses"],
@@ -898,7 +908,7 @@ def build_custom_rework_mode(
 
     # Top scores sorted by new_pp DESC (keep best play per user+beatmap or all plays? Keep all plays up to 100, like Huis!)
     top_scores_clean = []
-    for sc in sorted(evaluated, key=lambda x: (-x["new_pp"], -x["live_pp"]))[:100]:
+    for sc in sorted(evaluated, key=lambda x: (-x["new_pp"], -x["live_pp"]))[:250]:
         item = dict(sc)
         item.pop("acronyms", None)
         top_scores_clean.append(item)
@@ -1051,8 +1061,9 @@ def main() -> int:
         print(f"Querying relax/ap live mode: {m['key']}...", file=sys.stderr)
         live_mode_payloads[m["key"]] = build_relax_ap_live(db, args.site_host, m, inactive_days)
 
-    # 4. Build per-rework, per-supported-mode payloads
+    # 4. Build per-rework, per-supported-mode payloads + compact score lookup index
     reworks_meta: list[dict[str, Any]] = []
+    scores_index: dict[str, dict[str, Any]] = {}
     for rw in cfg["reworks"]:
         rw_id = rw["id"]
         # Filter supported_modes to those actually present & PP-enabled in our catalog
@@ -1075,6 +1086,36 @@ def main() -> int:
                 "scores": payload["summary"]["scores_count"],
                 "changed": 1 if mk in changed_set else 0,
             }
+
+            # Index top scores for instant "Recalculate an existing score" lookup by ID or link
+            for sc in payload.get("top_scores") or []:
+                sid_key = str(sc["score_id"])
+                entry = scores_index.get(sid_key)
+                if entry is None:
+                    entry = {
+                        "score_id": sc["score_id"],
+                        "mode": mk,
+                        "mode_name": payload["mode_name"],
+                        "group": payload["group"],
+                        "user_id": sc["user_id"],
+                        "username": sc["username"],
+                        "country": sc["country"],
+                        "beatmap_id": sc["beatmap_id"],
+                        "artist": sc["artist"],
+                        "title": sc["title"],
+                        "version": sc["version"],
+                        "cover": sc["cover"],
+                        "mods": sc["mods"],
+                        "accuracy": sc["accuracy"],
+                        "misses": sc["misses"],
+                        "objects": sc["objects"],
+                        "stars_live": sc["stars_live"],
+                        "live_pp": sc["live_pp"],
+                        "url": sc["url"],
+                        "reworks": {},
+                    }
+                    scores_index[sid_key] = entry
+                entry["reworks"][rw_id] = {"pp": sc["new_pp"], "stars": sc["stars_new"]}
 
         reworks_meta.append({
             "id": rw_id,
@@ -1114,8 +1155,9 @@ def main() -> int:
         "reworks": reworks_meta,
         "historic": historic,
     }
+    write_json_atomic(api_dir / "scores_index.json", scores_index)
     write_json_atomic(api_dir / "meta.json", meta)
-    print(f"Done! Wrote meta.json and {sum(len(r['supported_modes']) for r in reworks_meta)} rework/mode datasets to {api_dir}.", file=sys.stderr)
+    print(f"Done! Wrote meta.json, {len(scores_index)} indexed scores, and {sum(len(r['supported_modes']) for r in reworks_meta)} rework/mode datasets to {api_dir}.", file=sys.stderr)
     return 0
 
 
