@@ -24,10 +24,26 @@
         "Custom rulesets: Pla-ra v1."
       ],
       "supported_modes": [
-        "osu", "taiko", "catch", "mania",
-        "osu_rx", "osu_ap", "taiko_rx", "catch_rx",
-        "touhosu", "bosu", "sentakki", "osuspace", "rush", "fpsosu", "hishigata", "tau",
-        "soyokaze", "osufps", "swing", "keybosu"
+        "osu",
+        "taiko",
+        "catch",
+        "mania",
+        "osu_rx",
+        "osu_ap",
+        "taiko_rx",
+        "catch_rx",
+        "touhosu",
+        "bosu",
+        "sentakki",
+        "osuspace",
+        "rush",
+        "fpsosu",
+        "hishigata",
+        "tau",
+        "soyokaze",
+        "osufps",
+        "swing",
+        "keybosu"
       ],
       "changed_modes": [],
       "default_mode": "osu",
@@ -48,27 +64,41 @@
       "repo_url": "https://github.com/somtum-fun/plara",
       "pr_url": "https://github.com/somtum-fun/plara",
       "pr_label": "somtum-fun/plara",
-      "summary": "Fixes bullet-dodging rulesets (touhosu & bosu) where bullet counts diluted the miss penalty and inflated length bonus. Enables NF pp for sentakki and tightens server judgement/accuracy/checksum checks.",
+      "summary": "Fixes bullet-dodging rulesets (touhosu & bosu): bullet counts diluted the miss penalty and inflated the length bonus, and speed mods counted at the full rate. Enables NF pp for sentakki and tightens server judgement/accuracy/checksum checks.",
       "banner": "Staged on dev, not yet live on somtum.fun. Only Pla-ra custom rulesets are affected.",
-      "formula_summary": "Dodging (touhosu, bosu): miss = 0.97^hits, length = length(min(N, 2000))",
+      "formula_summary": "Dodging (touhosu, bosu): miss = 0.97^hits, length = length(min(N, 2000)), speed mods count as √rate",
       "changelog": [
         "Dodging rulesets (touhosu, bosu): each hit costs 3% (0.97^hits) instead of (1 - misses/N)^4.",
         "Dodging length bonus capped at 2,000 notes (max x1.35).",
+        "Dodging rulesets: speed mods (DT, NC, HT, DC) count as √rate for stars (DT 2.0 ≈ ×1.41 instead of ×2).",
         "sentakki: NF gives pp with the standard NF penalty.",
         "Sidecar checks: judged == maximum for passes, score-processor accuracy cap, .osu MD5 checksum check."
       ],
       "supported_modes": [
-        "touhosu", "bosu", "sentakki", "osuspace", "rush", "fpsosu", "hishigata", "tau",
-        "soyokaze", "osufps", "swing", "keybosu"
+        "touhosu",
+        "bosu",
+        "sentakki",
+        "osuspace",
+        "rush",
+        "fpsosu",
+        "hishigata",
+        "tau",
+        "soyokaze",
+        "osufps",
+        "swing",
+        "keybosu"
       ],
-      "changed_modes": ["touhosu", "bosu"],
+      "changed_modes": [
+        "touhosu",
+        "bosu"
+      ],
       "default_mode": "touhosu",
       "calc": {
         "kind": "plara_custom",
         "dodging_hit_cost": 0.03,
         "dodging_length_cap": 2000,
         "touhosu_scale": 0.071,
-        "use_sidecar": true
+        "sqrt_rate": true
       }
     }
   ]

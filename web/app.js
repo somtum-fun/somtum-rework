@@ -1208,11 +1208,31 @@
     renderLocalPlaraCards();
   }
 
+  // Clock rate of the calculator's mods (custom speed field, else DT/NC 1.5, HT/DC 0.75).
+  function calcRate(modsMap) {
+    var speed = parseFloat(($("calc-speed") || {}).value);
+    var custom = isFinite(speed) && speed >= 0.5 && speed <= 2.0;
+    if (modsMap.DT || modsMap.NC) return custom ? speed : 1.5;
+    if (modsMap.HT || modsMap.DC) return custom ? speed : 0.75;
+    return 1;
+  }
+
+  // Live stars at a rate -> √rate proposal stars: median ratio of played scores at that rate (meta), else √r / r.
+  function sqrtRateRatio(rate) {
+    var table = (state.meta && state.meta.sqrt_rate_ratios) || {};
+    var key = (Math.round(rate * 100) / 100).toFixed(2);
+    return table[key] || Math.sqrt(rate) / rate;
+  }
+
   function calcPlara(slug, stars, objects, accPct, misses, modsMap, opts) {
     if (!isFinite(stars) || stars <= 0 || !isFinite(objects) || objects <= 0) return { pp: 0, stars: 0 };
     var effStars = stars;
+    if (opts.sqrtRate && DODGING[slug]) {
+      var r = calcRate(modsMap);
+      if (Math.abs(r - 1) > 1e-9) effStars = stars * sqrtRateRatio(r);
+    }
     if (slug === "touhosu" && opts.touhosuScale && Math.abs(opts.touhosuScale - 0.071) > 1e-9) {
-      effStars = stars * (opts.touhosuScale / 0.071);
+      effStars = effStars * (opts.touhosuScale / 0.071);
     }
     var mults = PLARA_MOD_MULTS[slug] || {};
     var mult = 1;
@@ -1261,6 +1281,7 @@
             dodgingHitCost: c.dodging_hit_cost,
             dodgingLengthCap: c.dodging_length_cap,
             touhosuScale: c.touhosu_scale,
+            sqrtRate: !!c.sqrt_rate,
           } : {},
         };
       });
@@ -1282,6 +1303,9 @@
       card.appendChild(el("div", "calc-res-pp", fmtPp(res.pp, 1) + " pp"));
       card.appendChild(makeDiffPill(diff, pct));
       card.appendChild(el("div", "calc-res-meta", sc.note));
+      if (sc.opts.sqrtRate && DODGING[slug] && Math.abs(calcRate(state.calcMods) - 1) > 1e-9) {
+        card.appendChild(el("div", "calc-res-meta", "Stars with a speed mod are estimated from played scores at that speed."));
+      }
       wrap.appendChild(card);
     });
   }

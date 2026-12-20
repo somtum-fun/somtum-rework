@@ -241,14 +241,46 @@ def plara_calc_formula(
     return round(total, 3), round(eff_stars, 4)
 
 
-def call_plara_sidecar(plara_url: str, payload: dict[str, Any]) -> dict[str, Any]:
+def call_plara_sidecar(plara_url: str, payload: dict[str, Any], endpoint: str = "pp") -> dict[str, Any]:
     req = urllib.request.Request(
-        plara_url.rstrip("/") + "/pp",
+        plara_url.rstrip("/") + "/" + endpoint,
         data=json.dumps(payload).encode("utf-8"),
         headers={"content-type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=180) as resp:
         return json.loads(resp.read().decode("utf-8"))
+
+
+def mods_rate(raw_mods: Any) -> float:
+    """Clock rate of a lazer mod list (DT/NC 1.5, HT/DC 0.75 unless speed_change says otherwise)."""
+    rate = 1.0
+    for m in raw_mods or []:
+        if not isinstance(m, dict):
+            continue
+        a = str(m.get("acronym") or "").upper()
+        if a in ("DT", "NC", "HT", "DC"):
+            default = 1.5 if a in ("DT", "NC") else 0.75
+            rate *= parse_float((m.get("settings") or {}).get("speed_change"), default)
+    return rate
+
+
+def fill_missing_sqrt_stars(custom_scores: dict[str, list[dict[str, Any]]]) -> int:
+    """Plays newer than the √rate star cache: estimate from the median sqrt/v1 star ratio of cached plays at that rate."""
+    ratios: dict[float, list[float]] = {}
+    for slug in DODGING_SLUGS:
+        for s in custom_scores.get(slug, []):
+            if s.get("stars_sqrt") and s["stars_v1"] > 0 and abs(s["rate"] - 1.0) > 1e-9:
+                ratios.setdefault(round(s["rate"], 2), []).append(s["stars_sqrt"] / s["stars_v1"])
+    filled = 0
+    for slug in DODGING_SLUGS:
+        for s in custom_scores.get(slug, []):
+            if s.get("stars_sqrt") is None:
+                rs = sorted(ratios.get(round(s["rate"], 2), []))
+                ratio = rs[len(rs) // 2] if rs else math.sqrt(s["rate"]) / s["rate"]
+                s["stars_sqrt"] = round(s["stars_v1"] * ratio, 4)
+                s["stars_sqrt_estimated"] = True
+                filled += 1
+    return filled
 
 
 def write_json_atomic(path: Path, data: Any) -> None:
@@ -631,7 +663,13 @@ def build_relax_ap_live(db: SqlRunner, site_host: str, mode: dict[str, Any], ina
     }
 
 
-def load_custom_rulesets_and_scores(db: SqlRunner, site_host: str, plara_url: str | None) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+def load_custom_rulesets_and_scores(
+    db: SqlRunner,
+    site_host: str,
+    plara_url: str | None,
+    sqrt_rate_url: str | None = None,
+    sqrt_rate_stars: dict[str, float] | None = None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
     rs_rows = db.query("""
         SELECT id, slug, name, assembly, enabled, ranking, sha256, download_url
         FROM osu.tomyum_custom_rulesets
@@ -734,6 +772,31 @@ def load_custom_rulesets_and_scores(db: SqlRunner, site_host: str, plara_url: st
                 dodging_length_cap=2000 if slug in DODGING_SLUGS else None,
             )
 
+        # √rate proposal (dodging rulesets only): stars from a sidecar built with it, cached by score id.
+        rate = mods_rate(mods_raw)
+        stars_sqrt: float | None = None
+        if slug in DODGING_SLUGS:
+            if abs(rate - 1.0) < 1e-9:
+                stars_sqrt = stars_v1
+            elif sqrt_rate_url:
+                try:
+                    ans = call_plara_sidecar(sqrt_rate_url, {
+                        "assembly": rs["assembly"],
+                        "download_url": rs["download_url"],
+                        "sha256": rs["sha256"],
+                        "beatmap_id": parse_int(r["beatmap_id"]),
+                        "checksum": r["checksum"],
+                        "mods": mods_raw,
+                    }, endpoint="stars")
+                    if ans.get("stars") is not None:
+                        stars_sqrt = float(ans["stars"])
+                except Exception as exc:
+                    print(f"  warning: sqrt-rate sidecar failed for score {r['id']}: {exc}", file=sys.stderr)
+            if stars_sqrt is None and sqrt_rate_stars is not None:
+                stars_sqrt = sqrt_rate_stars.get(str(r["id"]))
+            if stars_sqrt is not None and sqrt_rate_stars is not None:
+                sqrt_rate_stars[str(r["id"])] = round(stars_sqrt, 4)
+
         sid = parse_int(r["beatmapset_id"])
         scid = parse_int(r["id"])
         scores_by_slug[slug].append({
@@ -757,6 +820,8 @@ def load_custom_rulesets_and_scores(db: SqlRunner, site_host: str, plara_url: st
             "misses": misses,
             "objects": objects,
             "stars_v1": round(stars_v1 or 0.0, 2),
+            "rate": round(rate, 4),
+            "stars_sqrt": round(stars_sqrt, 4) if stars_sqrt is not None else None,
             "live_pp": round(live_pp, 2) if live_pp is not None else 0.0,
             "sidecar_v2_pp": round(v2_pp, 2) if v2_pp is not None else None,
             "ended_at": (r["ended_at"] or "")[:19],
@@ -790,9 +855,12 @@ def build_custom_rework_mode(
             new_pp = s["sidecar_v2_pp"]
             stars_new = stars_live
         else:
+            stars_base = stars_live
+            if calc.get("sqrt_rate") and slug in DODGING_SLUGS and s.get("stars_sqrt") is not None:
+                stars_base = s["stars_sqrt"]
             pp_val, st_val = plara_calc_formula(
                 slug,
-                stars_live,
+                stars_base,
                 s["objects"],
                 s["accuracy"],
                 s["misses"],
@@ -1008,6 +1076,8 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Generate static JSON snapshots for Somtum.fun PP Reworks.")
     ap.add_argument("--db-cmd", required=True, help="Shell command reading SQL on stdin and printing TSV (read-only).")
     ap.add_argument("--plara-url", default=None, help="Optional Pla-ra v2 sidecar base URL (e.g. http://127.0.0.1:9100).")
+    ap.add_argument("--sqrt-rate-url", default=None, help="Optional sidecar built with the √rate proposal, asked for dodging plays' stars.")
+    ap.add_argument("--sqrt-rate-stars", default=None, help="JSON cache of √rate stars by score id (read; written back when --sqrt-rate-url is set).")
     ap.add_argument("--site-host", default="osu.somtum.fun", help="Host for score/profile URLs.")
     ap.add_argument("--inactive-days", type=int, default=180, help="Fallback inactivity cutoff in days (matches TOMYUM_RANKING_INACTIVE_DAYS).")
     ap.add_argument("--data-source", default="somtum.fun (read-only snapshot)", help="Human label for data origin.")
@@ -1033,7 +1103,26 @@ def main() -> int:
                 os.chmod(dst, 0o644)
 
     # 1. Load enabled PP-ranked custom rulesets & scores
-    custom_rulesets, custom_scores = load_custom_rulesets_and_scores(db, args.site_host, args.plara_url)
+    sqrt_cache: dict[str, float] | None = None
+    if args.sqrt_rate_stars:
+        p = Path(args.sqrt_rate_stars)
+        sqrt_cache = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+    custom_rulesets, custom_scores = load_custom_rulesets_and_scores(
+        db, args.site_host, args.plara_url, args.sqrt_rate_url, sqrt_cache)
+    if args.sqrt_rate_url and args.sqrt_rate_stars and sqrt_cache is not None:
+        write_json_atomic(Path(args.sqrt_rate_stars), dict(sorted(sqrt_cache.items(), key=lambda kv: int(kv[0]))))
+    estimated = fill_missing_sqrt_stars(custom_scores)
+    if estimated:
+        print(f"  √rate stars estimated for {estimated} plays not in the cache.", file=sys.stderr)
+    sqrt_rate_ratios: dict[str, float] = {}
+    by_rate: dict[str, list[float]] = {}
+    for slug in DODGING_SLUGS:
+        for s in custom_scores.get(slug, []):
+            if not s.get("stars_sqrt_estimated") and s.get("stars_sqrt") and s["stars_v1"] > 0 and abs(s["rate"] - 1.0) > 1e-9:
+                by_rate.setdefault(f"{round(s['rate'], 2):.2f}", []).append(s["stars_sqrt"] / s["stars_v1"])
+    for k, v in by_rate.items():
+        v.sort()
+        sqrt_rate_ratios[k] = round(v[len(v) // 2], 4)
 
     # 2. Build complete modes catalog
     modes_catalog: dict[str, dict[str, Any]] = {}
@@ -1154,6 +1243,7 @@ def main() -> int:
         "modes": modes_catalog,
         "reworks": reworks_meta,
         "historic": historic,
+        "sqrt_rate_ratios": sqrt_rate_ratios,
     }
     write_json_atomic(api_dir / "scores_index.json", scores_index)
     write_json_atomic(api_dir / "meta.json", meta)
