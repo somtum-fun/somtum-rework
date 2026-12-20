@@ -4,7 +4,7 @@
   "reworks": [
     {
       "id": "live",
-      "name": "Live PP (Current Server)",
+      "name": "Live PP",
       "short_name": "Live PP",
       "category": "live",
       "status_label": "Live",
@@ -14,14 +14,14 @@
       "author": "somtum-fun",
       "repo_url": "https://github.com/somtum-fun/plara",
       "pr_url": null,
-      "pr_label": "Current Production",
-      "summary": "Current live performance points across all PP-ranked gamemodes on somtum.fun: Official (ppy 2026.1204.0), Relax/Autopilot (akatsuki-pp-rs), and Custom Rulesets (Pla-ra v1).",
-      "banner": "Showing live PP currently stored on the server. Custom rulesets without PP (such as Sandbox) and disabled rulesets are excluded.",
+      "pr_label": null,
+      "summary": "Current live PP across PP-ranked gamemodes: Official (ppy 2026.1204.0), Relax/Autopilot (akatsuki-pp-rs) and Custom Rulesets (Pla-ra v1).",
+      "banner": "Current live PP on somtum.fun.",
       "formula_summary": "Pla-ra v1: pp = 1.2 * stars^3 * acc^5 * (1 - misses/N)^4 * length(N) * mods",
       "changelog": [
-        "Official 4 modes (osu!, taiko, catch, mania): ppy 2026.1204.0 calculator.",
-        "Relax & Autopilot (osu! RX/AP, taiko RX, catch RX): akatsuki-pp-rs with lazer custom clock rate & DA support.",
-        "Custom rulesets: Pla-ra v1 timing model & own calculators for supported PP-ranked rulesets."
+        "Official (osu!, taiko, catch, mania): ppy 2026.1204.0.",
+        "Relax / Autopilot (osu! RX/AP, taiko RX, catch RX): akatsuki-pp-rs.",
+        "Custom rulesets: Pla-ra v1."
       ],
       "supported_modes": [
         "osu", "taiko", "catch", "mania",
@@ -47,16 +47,15 @@
       "author": "blueskychan-dev",
       "repo_url": "https://github.com/somtum-fun/plara",
       "pr_url": "https://github.com/somtum-fun/plara",
-      "pr_label": "Pla-ra v2 (Staged on Dev)",
-      "summary": "Fixes bullet-dodging rulesets (touhosu & bosu) where thousands of bullets diluted the miss penalty and inflated length bonus, allowing high-miss No Fail plays to outrank clean passes. Also enables NF pp for sentakki and hardens server-side judgement/accuracy/checksum checks.",
-      "banner": "Confirmed upcoming Pla-ra v2 rework (verified on dev sidecar). Only Pla-ra PP-ranked custom rulesets are shown — official modes and Relax/Autopilot are unaffected.",
-      "formula_summary": "Dodging (touhosu, bosu): miss = 0.97^hits, length = length(min(N, 2000)); other Pla-ra rulesets unchanged.",
+      "pr_label": "somtum-fun/plara",
+      "summary": "Fixes bullet-dodging rulesets (touhosu & bosu) where bullet counts diluted the miss penalty and inflated length bonus. Enables NF pp for sentakki and tightens server judgement/accuracy/checksum checks.",
+      "banner": "Staged on dev, not yet live on somtum.fun. Only Pla-ra custom rulesets are affected.",
+      "formula_summary": "Dodging (touhosu, bosu): miss = 0.97^hits, length = length(min(N, 2000))",
       "changelog": [
-        "Dodging rulesets (touhosu, bosu): each hit taken now costs 3% (0.97^hits) instead of (1 - misses/N)^4.",
-        "Dodging length bonus capped at 2,000 notes (max x1.35) so bullet spam no longer inflates length multiplier.",
-        "sentakki: No Fail (NF) now awards pp with the standard NF penalty, matching all other rulesets.",
-        "Sidecar integrity: exact judged == maximum check for passes, score-processor accuracy cap, and .osu MD5 checksum validation.",
-        "Non-dodging custom rulesets keep identical pp numbers (0.00 pp drift across all existing plays)."
+        "Dodging rulesets (touhosu, bosu): each hit costs 3% (0.97^hits) instead of (1 - misses/N)^4.",
+        "Dodging length bonus capped at 2,000 notes (max x1.35).",
+        "sentakki: NF gives pp with the standard NF penalty.",
+        "Sidecar checks: judged == maximum for passes, score-processor accuracy cap, .osu MD5 checksum check."
       ],
       "supported_modes": [
         "touhosu", "bosu", "sentakki", "osuspace", "rush", "fpsosu", "hishigata", "tau",
@@ -70,101 +69,6 @@
         "dodging_length_cap": 2000,
         "touhosu_scale": 0.071,
         "use_sidecar": true
-      }
-    },
-    {
-      "id": "pr-touhosu-scale-055",
-      "name": "PR: Lower Touhosu Star Scale (0.071 → 0.055)",
-      "short_name": "Touhosu Scale 0.055",
-      "category": "community",
-      "status_label": "Community / PR",
-      "is_pinned": false,
-      "engine": "Pla-ra v2 + Scale 0.055",
-      "version": "PR",
-      "author": "Community Proposal",
-      "repo_url": "https://github.com/somtum-fun/plara",
-      "pr_url": "https://github.com/somtum-fun/plara/pulls",
-      "pr_label": "Pull Request Proposal",
-      "summary": "Builds on Pla-ra v2 and reduces touhosu's Pla-ra star scale from 0.071 to 0.055 (~0.465x pp), aligning top touhosu player totals (~13k pp) with osu! (~11.9k) and osu!mania (~13.1k) without changing player ordering.",
-      "banner": "Community Pull Request preview targeting touhosu only. Because this proposal only changes touhosu's star scale, only touhosu is shown below.",
-      "formula_summary": "Pla-ra v2 (0.97^hits, length cap 2000) + touhosu scale = 0.055 (vs 0.071; stars x0.775, pp x0.465)",
-      "changelog": [
-        "Includes all Pla-ra v2 dodging fixes (3% hit cost per hit, length cap at 2,000 notes).",
-        "Lowers touhosu star rating scale from 0.071 to 0.055 so dense bullet-hell maps no longer rate ~1.3x above osu!.",
-        "Brings #1 touhosu total from ~28.5k pp down to ~13.2k pp, matching osu! and mania top players."
-      ],
-      "supported_modes": ["touhosu"],
-      "changed_modes": ["touhosu"],
-      "default_mode": "touhosu",
-      "calc": {
-        "kind": "plara_custom",
-        "dodging_hit_cost": 0.03,
-        "dodging_length_cap": 2000,
-        "touhosu_scale": 0.055,
-        "use_sidecar": false
-      }
-    },
-    {
-      "id": "pr-dodging-hit5",
-      "name": "PR: Stricter Dodging Hit Penalty (5% per hit)",
-      "short_name": "Dodging 5%/hit",
-      "category": "community",
-      "status_label": "Community / PR",
-      "is_pinned": false,
-      "engine": "Pla-ra v2 + 5%/hit",
-      "version": "PR",
-      "author": "Community Proposal",
-      "repo_url": "https://github.com/somtum-fun/plara",
-      "pr_url": "https://github.com/somtum-fun/plara/pulls",
-      "pr_label": "Pull Request Proposal",
-      "summary": "Increases the per-hit penalty for dodging rulesets (touhosu & bosu) from 3% (0.97^hits) to 5% (0.95^hits), strongly rewarding zero-hit / low-miss passes over high-miss DT NF runs.",
-      "banner": "Community Pull Request preview targeting dodging rulesets (touhosu & bosu) only.",
-      "formula_summary": "Dodging (touhosu, bosu): miss = 0.95^hits (10 hits keep 60%, 30 keep 21%), length = length(min(N, 2000))",
-      "changelog": [
-        "Raises per-hit cost from 3% to 5% (0.95^hits) on touhosu and bosu.",
-        "Keeps length cap at 2,000 notes (max x1.35).",
-        "Strongly elevates clean/SD passes (e.g. merrchi, ACBorgia) above high-miss NF runs."
-      ],
-      "supported_modes": ["touhosu", "bosu"],
-      "changed_modes": ["touhosu", "bosu"],
-      "default_mode": "touhosu",
-      "calc": {
-        "kind": "plara_custom",
-        "dodging_hit_cost": 0.05,
-        "dodging_length_cap": 2000,
-        "touhosu_scale": 0.071,
-        "use_sidecar": false
-      }
-    },
-    {
-      "id": "pr-touhosu-scale-hit5",
-      "name": "PR: Touhosu Scale 0.055 + 5% Hit Penalty",
-      "short_name": "Scale 0.055 + 5%/hit",
-      "category": "community",
-      "status_label": "Community / PR",
-      "is_pinned": false,
-      "engine": "Pla-ra v2 + 0.055 + 5%/hit",
-      "version": "PR",
-      "author": "Community Proposal",
-      "repo_url": "https://github.com/somtum-fun/plara",
-      "pr_url": "https://github.com/somtum-fun/plara/pulls",
-      "pr_label": "Pull Request Proposal",
-      "summary": "Combines the 0.055 touhosu star scale with the stricter 5% per-hit dodging penalty, bringing top plays to ~1,000–1,400 pp and rewarding clean dodging.",
-      "banner": "Community Pull Request preview combining lower touhosu star scaling and stricter per-hit penalties. Only touhosu is shown.",
-      "formula_summary": "Touhosu: scale = 0.055, miss = 0.95^hits, length = length(min(N, 2000))",
-      "changelog": [
-        "Combines touhosu scale 0.055 with 5% per-hit cost (0.95^hits) and 2,000-note length cap.",
-        "Top plays land around 1,000–1,400 pp (comparable to osu! / mania) while clean SD runs beat NF spam."
-      ],
-      "supported_modes": ["touhosu"],
-      "changed_modes": ["touhosu"],
-      "default_mode": "touhosu",
-      "calc": {
-        "kind": "plara_custom",
-        "dodging_hit_cost": 0.05,
-        "dodging_length_cap": 2000,
-        "touhosu_scale": 0.055,
-        "use_sidecar": false
       }
     }
   ]

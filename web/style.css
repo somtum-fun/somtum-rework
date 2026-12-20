@@ -354,6 +354,18 @@ h1, h2, h3, p, ul, ol { margin: 0; }
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
 }
+.rework-empty {
+  grid-column: 1 / -1;
+  background: var(--md-surface-low);
+  border-radius: var(--m3-r-md);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
 .rework-option {
   appearance: none;
   border: 2px solid transparent;

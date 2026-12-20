@@ -247,6 +247,17 @@
     var wrap = $("rework-picker");
     wrap.innerHTML = "";
     var list = state.meta.reworks.filter(function (r) { return r.category === state.category; });
+    if (!list.length) {
+      var empty = el("div", "rework-empty");
+      empty.appendChild(el("span", "muted", "No open community pull requests right now."));
+      var link = el("a", "pr-link m3-press", "Open a PR on GitHub");
+      link.href = (state.meta && state.meta.plara_repository ? state.meta.plara_repository + "/pulls" : "https://github.com/somtum-fun/plara/pulls");
+      link.target = "_blank";
+      link.rel = "noopener";
+      empty.appendChild(link);
+      wrap.appendChild(empty);
+      return;
+    }
     list.forEach(function (rw) {
       var btn = el("button", "rework-option m3-press" + (rw.id === state.reworkId ? " is-selected" : ""));
       btn.type = "button";
@@ -1087,8 +1098,7 @@
           yAxis: { type: "value", min: 0, max: 100, axisLabel: { color: c.muted, formatter: "{value}%" }, splitLine: { lineStyle: { color: c.grid } } },
           series: [
             { name: "Live v1 (27k bullets)", type: "line", smooth: true, showSymbol: false, data: v1, lineStyle: { color: c.coral, width: 2.5 } },
-            { name: "Confirmed v2 (3%/hit)", type: "line", smooth: true, showSymbol: false, data: v2, lineStyle: { color: c.pink, width: 3 } },
-            { name: "Community PR (5%/hit)", type: "line", smooth: true, showSymbol: false, data: pr5, lineStyle: { color: c.lime, width: 2.5, type: "dashed" } },
+            { name: "Upcoming v2 (3%/hit)", type: "line", smooth: true, showSymbol: false, data: v2, lineStyle: { color: c.pink, width: 3 } },
           ],
         });
       }
@@ -1236,19 +1246,24 @@
     var misses = parseInt($("calc-misses").value, 10) || 0;
 
     var base = calcPlara(slug, stars, objects, acc, misses, state.calcMods, {});
-    var scenarios = [
-      { label: "Live (Pla-ra v1)", pill: "Live", pillCls: "pill-live", note: "Current production formula", opts: {} },
-      { label: "Upcoming: Pla-ra v2", pill: "Confirmed", pillCls: "pill-confirmed", confirmed: true, note: "Dodging 3%/hit + 2,000-note length cap", opts: { dodgingHitCost: 0.03, dodgingLengthCap: 2000 } },
-    ];
-    if (slug === "touhosu") {
-      scenarios.push({ label: "PR: Touhosu Scale 0.055", pill: "Community / PR", pillCls: "pill-community", note: "Pla-ra v2 + touhosu scale 0.055", opts: { dodgingHitCost: 0.03, dodgingLengthCap: 2000, touhosuScale: 0.055 } });
-    }
-    if (DODGING[slug]) {
-      scenarios.push({ label: "PR: Dodging 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Dodging 5%/hit + 2,000-note length cap", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000 } });
-    }
-    if (slug === "touhosu") {
-      scenarios.push({ label: "PR: Scale 0.055 + 5%/hit", pill: "Community / PR", pillCls: "pill-community", note: "Combined touhosu 0.055 scale + 5%/hit", opts: { dodgingHitCost: 0.05, dodgingLengthCap: 2000, touhosuScale: 0.055 } });
-    }
+    var rws = (state.meta && state.meta.reworks) || [];
+    var scenarios = rws
+      .filter(function (rw) { return (rw.supported_modes || []).indexOf(slug) !== -1; })
+      .map(function (rw) {
+        var c = rw.calc || {};
+        return {
+          label: rw.short_name,
+          pill: rw.status_label,
+          pillCls: rw.category === "live" ? "pill-live" : rw.category === "confirmed" ? "pill-confirmed" : "pill-community",
+          confirmed: rw.category === "confirmed",
+          note: rw.formula_summary || rw.summary,
+          opts: c.kind === "plara_custom" ? {
+            dodgingHitCost: c.dodging_hit_cost,
+            dodgingLengthCap: c.dodging_length_cap,
+            touhosuScale: c.touhosu_scale,
+          } : {},
+        };
+      });
 
     var wrap = $("calc-results");
     wrap.innerHTML = "";
