@@ -1,0 +1,529 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Somtum.fun PP Reworks — Live, Upcoming &amp; Community</title>
+  <meta name="description" content="Preview live PP, confirmed upcoming PP recalculations, and community Pull Request proposals across supported Somtum.fun gamemodes and Pla-ra custom rulesets.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#161215" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fff8f8" media="(prefers-color-scheme: light)">
+  <link rel="icon" sizes="32x32" href="/favicon-32x32.png" type="image/png">
+  <link rel="icon" sizes="16x16" href="/favicon-16x16.png" type="image/png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400..600,0..1,0&family=Noto+Sans+Thai:wght@400;500;600;700&family=Roboto+Flex:opsz,wght@8..144,400..800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css?v=4">
+  <script defer src="/echarts.min.js"></script>
+  <script defer src="/app.js?v=4"></script>
+</head>
+<body>
+  <header class="app-bar">
+    <div class="wrap app-bar-inner">
+      <div class="brand-group">
+        <a id="nav-home" class="brand m3-press" href="https://osu.somtum.fun" rel="noopener">
+          <img src="/somtum-logo.png" alt="Somtum.fun" width="96" height="34">
+        </a>
+        <nav class="site-pills" aria-label="Somtum sites">
+          <a id="pill-osu" class="site-pill m3-press" href="https://osu.somtum.fun" rel="noopener">osu!</a>
+          <a id="pill-hub" class="site-pill m3-press" href="https://hub.somtum.fun" rel="noopener">Hub</a>
+          <a id="pill-stats" class="site-pill m3-press" href="https://stats.somtum.fun" rel="noopener">Stats</a>
+          <a id="pill-status" class="site-pill m3-press" href="https://status.somtum.fun" rel="noopener">Status</a>
+          <a class="site-pill is-active m3-press" href="/" aria-current="page">Reworks</a>
+        </nav>
+      </div>
+      <div class="bar-actions">
+        <a id="nav-github" class="live-chip gh-chip m3-press" href="https://github.com/somtum-fun/somtum-rework" target="_blank" rel="noopener">
+          <span class="msr" aria-hidden="true">code</span>
+          <span>GitHub</span>
+        </a>
+        <span class="live-chip" id="snap-chip" title="Latest read-only snapshot timestamp">
+          <span class="msr" aria-hidden="true">schedule</span>
+          <span id="snap-chip-text">Loading…</span>
+        </span>
+        <button type="button" id="theme-toggle" class="icon-btn m3-press" aria-label="Toggle light or dark theme" title="Toggle theme">
+          <span id="theme-icon-sun" class="msr" aria-hidden="true" hidden>light_mode</span>
+          <span id="theme-icon-moon" class="msr" aria-hidden="true">dark_mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main-stack">
+    <!-- Hero + Rework Category & Selector -->
+    <section class="hero-card" aria-labelledby="hero-title">
+      <div class="hero-top">
+        <div class="hero-copy">
+          <p class="eyebrow">somtum.fun</p>
+          <h1 id="hero-title" class="display-title">PP Reworks</h1>
+          <p class="hero-sub">Compare live PP, upcoming confirmed recalculations and community PRs on supported gamemodes.</p>
+        </div>
+
+        <div class="status-hero" id="active-rework-badge">
+          <div class="m3-shape-badge" id="rework-shape" aria-hidden="true">
+            <svg viewBox="0 0 153 153" class="m3-shape-bg"><path d="M117.835 18.5569C122.594 18.8803 124.973 19.0419 126.896 19.883C129.679 21.0999 131.9 23.3213 133.117 26.1039C133.958 28.027 134.12 30.4062 134.443 35.1647L135.181 46.0237C135.312 47.9482 135.377 48.9105 135.586 49.8297C135.889 51.1579 136.414 52.4254 137.139 53.5784C137.641 54.3763 138.275 55.1029 139.544 56.5563L146.7 64.7565C149.837 68.3499 151.405 70.1466 152.17 72.1011C153.277 74.9292 153.277 78.0708 152.17 80.8989C151.405 82.8534 149.837 84.6501 146.7 88.2435L139.544 96.4437C138.275 97.8971 137.641 98.6237 137.139 99.4217C136.414 100.575 135.889 101.842 135.586 103.17C135.377 104.09 135.312 105.052 135.181 106.976L134.443 117.835C134.12 122.594 133.958 124.973 133.117 126.896C131.9 129.679 129.679 131.9 126.896 133.117C124.973 133.958 122.594 134.12 117.835 134.443L106.976 135.181C105.052 135.312 104.09 135.377 103.17 135.586C101.842 135.889 100.575 136.414 99.4217 137.139C98.6237 137.641 97.8971 138.275 96.4437 139.544L88.2435 146.7C84.6501 149.837 82.8534 151.405 80.8989 152.17C78.0708 153.277 74.9292 153.277 72.1011 152.17C70.1466 151.405 68.3499 149.837 64.7565 146.7L56.5563 139.544C55.1029 138.275 54.3763 137.641 53.5784 137.139C52.4254 136.414 51.1579 135.889 49.8297 135.586C48.9105 135.377 47.9482 135.312 46.0237 135.181L35.1647 134.443C30.4062 134.12 28.027 133.958 26.1039 133.117C23.3213 131.9 21.0999 129.679 19.883 126.896C19.0419 124.973 18.8803 122.594 18.5569 117.835L17.819 106.976C17.6882 105.052 17.6228 104.09 17.4136 103.17C17.1113 101.842 16.5863 100.575 15.8608 99.4217C15.3588 98.6237 14.7246 97.8971 13.4562 96.4437L6.29956 88.2435C3.16348 84.6501 1.59544 82.8534 0.830322 80.8989C-0.276774 78.0708 -0.276774 74.9292 0.830323 72.1011C1.59544 70.1466 3.16348 68.3499 6.29956 64.7565L13.4562 56.5563C14.7246 55.1029 15.3588 54.3763 15.8608 53.5784C16.5863 52.4254 17.1113 51.1579 17.4136 49.8297C17.6228 48.9105 17.6882 47.9482 17.819 46.0237L18.5569 35.1647C18.8803 30.4062 19.0419 28.027 19.883 26.1039C21.0999 23.3213 23.3213 21.0999 26.1039 19.883C28.027 19.0419 30.4062 18.8803 35.1647 18.5569L46.0237 17.819C47.9482 17.6882 48.9105 17.6228 49.8297 17.4136C51.1579 17.1113 52.4254 16.5863 53.5784 15.8608C54.3763 15.3588 55.1029 14.7246 56.5563 13.4562L64.7565 6.29957C68.3499 3.16348 70.1466 1.59544 72.1011 0.830323C74.9292 -0.276774 78.0708 -0.276774 80.8989 0.830323C82.8534 1.59544 84.6501 3.16348 88.2435 6.29957L96.4437 13.4562C97.8971 14.7246 98.6237 15.3588 99.4216 15.8608C100.575 16.5863 101.842 17.1113 103.17 17.4136C104.09 17.6228 105.052 17.6882 106.976 17.819L117.835 18.5569Z"/></svg>
+            <span class="msr" id="rework-shape-icon" data-fill="1">science</span>
+          </div>
+          <div class="status-hero-text">
+            <div class="status-hero-kicker" id="rework-status-kicker">Active Branch</div>
+            <div class="status-hero-name" id="rework-status-name">Loading…</div>
+            <div class="status-hero-meta" id="rework-status-meta">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Category Switcher: Live / Upcoming (Confirmed) / Community & PR -->
+      <div class="rework-controls">
+        <div class="control-block">
+          <div class="control-label">Rework Category</div>
+          <div class="segmented" role="tablist" aria-label="Rework category" id="cat-tabs">
+            <button type="button" role="tab" class="seg-btn m3-press" data-cat="live" aria-selected="false">
+              <span class="msr" aria-hidden="true">sensors</span>
+              <span>Live PP</span>
+            </button>
+            <button type="button" role="tab" class="seg-btn is-selected m3-press" data-cat="confirmed" aria-selected="true">
+              <span class="msr" data-fill="1" aria-hidden="true">verified</span>
+              <span>Upcoming (Confirmed)</span>
+            </button>
+            <button type="button" role="tab" class="seg-btn m3-press" data-cat="community" aria-selected="false">
+              <span class="msr" aria-hidden="true">fork_right</span>
+              <span>Community / PR</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="rework-picker-grid" id="rework-picker"></div>
+      </div>
+
+      <!-- Active Rework Banner & Formula -->
+      <div class="rework-banner" id="rework-banner">
+        <div class="banner-main">
+          <div class="banner-title-row">
+            <span class="status-pill" id="banner-pill">—</span>
+            <strong id="banner-name">—</strong>
+            <a id="banner-pr-link" class="pr-link m3-press" href="#" target="_blank" rel="noopener" hidden>
+              <span class="msr" aria-hidden="true">open_in_new</span>
+              <span id="banner-pr-text">GitHub</span>
+            </a>
+          </div>
+          <p class="banner-desc" id="banner-desc"></p>
+          <code class="formula-code" id="banner-formula"></code>
+        </div>
+      </div>
+
+      <!-- Supported Gamemodes Only -->
+      <div class="modes-bar">
+        <div class="modes-bar-head">
+          <span class="control-label">Supported Gamemodes</span>
+          <span class="modes-hint" id="modes-hint">Only gamemodes supported by this rework are shown</span>
+        </div>
+        <div class="modes-groups" id="modes-groups"></div>
+      </div>
+    </section>
+
+    <!-- Primary View Switcher -->
+    <nav class="view-tabs" role="tablist" aria-label="Rework views" id="view-tabs">
+      <button type="button" role="tab" class="view-tab is-active m3-press" data-view="players" aria-selected="true">
+        <span class="msr" data-fill="1" aria-hidden="true">leaderboard</span>
+        <span>Players</span>
+      </button>
+      <button type="button" role="tab" class="view-tab m3-press" data-view="scores" aria-selected="false">
+        <span class="msr" aria-hidden="true">trophy</span>
+        <span>Top Scores</span>
+      </button>
+      <button type="button" role="tab" class="view-tab m3-press" data-view="charts" aria-selected="false">
+        <span class="msr" aria-hidden="true">monitoring</span>
+        <span>Impact Charts</span>
+      </button>
+      <button type="button" role="tab" class="view-tab m3-press" data-view="calculator" aria-selected="false">
+        <span class="msr" aria-hidden="true">calculate</span>
+        <span>PP Calculator</span>
+      </button>
+      <button type="button" role="tab" class="view-tab m3-press" data-view="info" aria-selected="false">
+        <span class="msr" aria-hidden="true">description</span>
+        <span>Changelog &amp; PRs</span>
+      </button>
+    </nav>
+
+    <!-- KPI Strip for active rework + mode -->
+    <section class="kpi-grid" id="mode-kpi-grid" aria-label="Mode impact summary">
+      <article class="kpi-tile">
+        <span class="kpi-label">Ranked Players</span>
+        <strong class="kpi-val" id="k-players">—</strong>
+        <span class="kpi-sub" id="k-scores">— ranked plays</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="kpi-label">#1 Total PP</span>
+        <strong class="kpi-val" id="k-top-player">—</strong>
+        <span class="kpi-sub" id="k-top-player-sub">Live: —</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="kpi-label">Highest Single Play</span>
+        <strong class="kpi-val" id="k-top-play">—</strong>
+        <span class="kpi-sub" id="k-top-play-sub">Live: —</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="kpi-label">Avg / Median Change</span>
+        <strong class="kpi-val" id="k-avg-diff">—</strong>
+        <span class="kpi-sub" id="k-med-diff">Median: —</span>
+      </article>
+    </section>
+
+    <!-- ==================== VIEW 1: PLAYERS LEADERBOARD ==================== -->
+    <section id="view-players" class="m3-card" aria-labelledby="h-players">
+      <div class="card-head">
+        <div>
+          <h2 id="h-players" class="section-title">Player Rankings</h2>
+          <p class="section-sub" id="players-sub">Click any player to inspect their individual score changes</p>
+        </div>
+        <div class="toolbar">
+          <label class="toggle-chip is-checked m3-press" id="hide-unlisted-label" title="Hide inactive players who are not currently shown on the live server leaderboard">
+            <input type="checkbox" id="hide-unlisted" checked>
+            <span class="msr" id="hide-unlisted-icon" data-fill="1" aria-hidden="true">check_box</span>
+            <span id="hide-unlisted-text">Hide off-leaderboard</span>
+          </label>
+          <div class="search-field">
+            <span class="msr" aria-hidden="true">search</span>
+            <input type="search" id="player-search" placeholder="Filter player…" autocomplete="off" aria-label="Filter player">
+          </div>
+          <select id="player-country" class="m3-select" aria-label="Filter by country">
+            <option value="">All countries</option>
+          </select>
+          <select id="player-sort" class="m3-select" aria-label="Sort players">
+            <option value="new_pp">Sort: New PP</option>
+            <option value="live_pp">Sort: Live PP</option>
+            <option value="pp_gain">Sort: Biggest Gain</option>
+            <option value="pp_loss">Sort: Biggest Nerf</option>
+            <option value="rank_gain">Sort: Rank Gain</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="m3-table" id="players-table">
+          <thead>
+            <tr>
+              <th class="col-rank">Rank</th>
+              <th class="col-delta">Δ</th>
+              <th class="col-player">Player</th>
+              <th class="col-num hide-sm">Old #</th>
+              <th class="col-num">Live PP</th>
+              <th class="col-num">New PP</th>
+              <th class="col-num">Diff</th>
+              <th class="col-num hide-md">Maps / Plays</th>
+              <th class="col-num hide-md">Top Play</th>
+            </tr>
+          </thead>
+          <tbody id="players-tbody">
+            <tr><td colspan="9" class="empty-cell">Loading rankings…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: TOP SCORES ==================== -->
+    <section id="view-scores" class="m3-card" aria-labelledby="h-scores" hidden>
+      <div class="card-head">
+        <div>
+          <h2 id="h-scores" class="section-title">Top Plays</h2>
+          <p class="section-sub" id="scores-sub">Highest PP scores in this rework &amp; gamemode</p>
+        </div>
+        <div class="toolbar">
+          <label class="toggle-chip is-checked m3-press" id="hide-unlisted-label" title="Hide inactive players who are not currently shown on the live server leaderboard">
+            <input type="checkbox" id="hide-unlisted" checked>
+            <span class="msr" id="hide-unlisted-icon" data-fill="1" aria-hidden="true">check_box</span>
+            <span id="hide-unlisted-text">Hide off-leaderboard</span>
+          </label>
+          <div class="search-field">
+            <span class="msr" aria-hidden="true">search</span>
+            <input type="search" id="score-search" placeholder="Search map or player…" autocomplete="off" aria-label="Search map or player">
+          </div>
+          <select id="score-mod-filter" class="m3-select" aria-label="Mod filter">
+            <option value="">All mods</option>
+            <option value="nf">With No Fail (NF)</option>
+            <option value="no_nf">Clean (No NF)</option>
+            <option value="dt">With DT / NC</option>
+          </select>
+          <select id="score-sort" class="m3-select" aria-label="Sort scores">
+            <option value="new_pp">Sort: New PP</option>
+            <option value="live_pp">Sort: Live PP</option>
+            <option value="pp_loss">Sort: Biggest Nerf</option>
+            <option value="pp_gain">Sort: Biggest Buff</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="scores-list" id="scores-list">
+        <p class="muted">Loading top scores…</p>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: IMPACT CHARTS ==================== -->
+    <section id="view-charts" class="charts-stack" hidden>
+      <div class="grid-2">
+        <section class="m3-card" aria-labelledby="h-chart-scatter">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-scatter" class="section-title">Live vs Rework PP</h2>
+              <p class="section-sub">Points above the dashed diagonal gained PP; below lost PP</p>
+            </div>
+          </div>
+          <div class="chart-box" id="chart-scatter"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-chart-bars">
+          <div class="card-head">
+            <div>
+              <h2 id="h-chart-bars" class="section-title">Top Players: Live vs Rework</h2>
+              <p class="section-sub">Side-by-side total PP shift for top ranked players</p>
+            </div>
+          </div>
+          <div class="chart-box" id="chart-bars"></div>
+        </section>
+      </div>
+
+      <section class="m3-card" id="card-curve" aria-labelledby="h-chart-curve">
+        <div class="card-head">
+          <div>
+            <h2 id="h-chart-curve" class="section-title">Dodging Hit Penalty Curve (0–100 Hits)</h2>
+            <p class="section-sub">Why Pla-ra v1 broke on 27,000-bullet maps vs Confirmed v2 (3%/hit) and Community PR (5%/hit)</p>
+          </div>
+        </div>
+        <div class="chart-box" id="chart-curve"></div>
+      </section>
+    </section>
+
+    <!-- ==================== VIEW 4: INTERACTIVE SCORE CALCULATOR ==================== -->
+    <section id="view-calculator" class="m3-card" aria-labelledby="h-calc" hidden>
+      <div class="card-head">
+        <div>
+          <h2 id="h-calc" class="section-title">Pla-ra PP Rework Calculator</h2>
+          <p class="section-sub">Instantly compare Live (v1), Upcoming Confirmed (v2), and Community PR proposals on any map or custom stats</p>
+        </div>
+      </div>
+
+      <div class="calc-layout">
+        <div class="calc-inputs">
+          <div class="field-group">
+            <label for="calc-ruleset">Custom Ruleset</label>
+            <select id="calc-ruleset" class="m3-select full-w">
+              <option value="touhosu">touhosu (Dodging · scale 0.071)</option>
+              <option value="bosu">bosu (Dodging · scale 0.071)</option>
+              <option value="sentakki">sentakki (scale 0.105)</option>
+              <option value="osuspace">osu!space (own stars)</option>
+              <option value="rush">rush! (scale 0.109)</option>
+              <option value="hishigata">hishigata (scale 0.123)</option>
+              <option value="tau">tau (own stars)</option>
+              <option value="fpsosu">FPSosu (own stars)</option>
+              <option value="keybosu">keybosu! (scale 0.173)</option>
+            </select>
+          </div>
+
+          <div class="field-group" id="calc-preset-wrap">
+            <label for="calc-preset">Load Played Beatmap Preset</label>
+            <select id="calc-preset" class="m3-select full-w">
+              <option value="">Custom values…</option>
+            </select>
+          </div>
+
+          <div class="calc-num-grid">
+            <div class="field-group">
+              <label for="calc-stars">Stars (with mods)</label>
+              <input type="number" id="calc-stars" class="m3-input" step="0.01" min="0" max="50" value="17.21">
+            </div>
+            <div class="field-group">
+              <label for="calc-objects">Judged Notes (N)</label>
+              <input type="number" id="calc-objects" class="m3-input" step="1" min="1" max="500000" value="27769">
+            </div>
+            <div class="field-group">
+              <label for="calc-acc">Accuracy (%)</label>
+              <input type="number" id="calc-acc" class="m3-input" step="0.01" min="0" max="100" value="99.31">
+            </div>
+            <div class="field-group">
+              <label for="calc-misses">Misses / Hits Taken</label>
+              <input type="number" id="calc-misses" class="m3-input" step="1" min="0" max="500000" value="191">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <span class="field-label">Mods (multipliers &amp; NF penalty)</span>
+            <div class="mod-toggles" id="calc-mods">
+              <button type="button" class="filter-chip is-selected m3-press" data-mod="NF" aria-pressed="true">NF</button>
+              <button type="button" class="filter-chip is-selected m3-press" data-mod="HD" aria-pressed="true">HD (×1.05)</button>
+              <button type="button" class="filter-chip m3-press" data-mod="EZ" aria-pressed="false">EZ (×0.50)</button>
+              <button type="button" class="filter-chip m3-press" data-mod="FL" aria-pressed="false">FL (×1.10)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="calc-results" id="calc-results"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: CHANGELOG, PRs & HISTORY ==================== -->
+    <section id="view-info" class="charts-stack" hidden>
+      <div class="grid-2">
+        <section class="m3-card" aria-labelledby="h-info-active">
+          <div class="card-head">
+            <div>
+              <h2 id="h-info-active" class="section-title">Active Rework Details</h2>
+              <p class="section-sub" id="info-subtitle">Changelog, formula summary, and supported gamemodes</p>
+            </div>
+          </div>
+          <div class="info-body" id="info-active-body"></div>
+        </section>
+
+        <section class="m3-card" aria-labelledby="h-info-contrib">
+          <div class="card-head">
+            <div>
+              <h2 id="h-info-contrib" class="section-title">Open Source &amp; Community PRs</h2>
+              <p class="section-sub">How to propose and test a new PP rework on GitHub</p>
+            </div>
+          </div>
+          <div class="info-body">
+            <p class="muted">This PP Reworks explorer and the Pla-ra performance library are open source under the <strong>somtum-fun</strong> GitHub organization. Anyone can propose formula tweaks, star scaling adjustments, or mod policy updates.</p>
+            <ol class="steps-list">
+              <li>Fork <a href="https://github.com/somtum-fun/plara" target="_blank" rel="noopener">somtum-fun/plara</a> and implement your change in <code>PlaraProfile.cs</code> or <code>PlaraPerformanceCalculator.cs</code>.</li>
+              <li>Open a Pull Request explaining which gamemode(s) it targets and why.</li>
+              <li>Add your proposal to <code>reworks.json</code> in <a href="https://github.com/somtum-fun/somtum-rework" target="_blank" rel="noopener">somtum-fun/somtum-rework</a> with <code>"category": "community"</code> and its exact <code>supported_modes</code>.</li>
+              <li>Once reviewed and approved by staff, it moves to <strong>Upcoming (Confirmed)</strong> before shipping to production.</li>
+            </ol>
+            <div class="btn-row">
+              <a class="m3-btn m3-btn-primary m3-press" href="https://github.com/somtum-fun/somtum-rework" target="_blank" rel="noopener">
+                <span class="msr" aria-hidden="true">code</span>
+                <span>somtum-rework on GitHub</span>
+              </a>
+              <a class="m3-btn m3-btn-tonal m3-press" href="https://github.com/somtum-fun/plara" target="_blank" rel="noopener">
+                <span class="msr" aria-hidden="true">calculate</span>
+                <span>Pla-ra Library</span>
+              </a>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section class="m3-card" aria-labelledby="h-historic">
+        <div class="card-head">
+          <div>
+            <h2 id="h-historic" class="section-title">Historic Server PP Reworks</h2>
+            <p class="section-sub">Past completed recalculations deployed on somtum.fun</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="m3-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Library</th>
+                <th>Version</th>
+                <th>Modes</th>
+                <th class="col-num">Scores</th>
+                <th>Summary</th>
+                <th>Finished (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="historic-tbody">
+              <tr><td colspan="7" class="empty-cell">Loading history…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Player Details Modal -->
+  <div class="modal-backdrop" id="player-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pm-name">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="pm-identity">
+          <img id="pm-avatar" class="pm-avatar" src="" alt="">
+          <div>
+            <div class="pm-title-row">
+              <h2 id="pm-name" class="section-title">—</h2>
+              <span class="country-tag" id="pm-country">—</span>
+              <a id="pm-profile-link" class="pr-link m3-press" href="#" target="_blank" rel="noopener">
+                <span class="msr" aria-hidden="true">open_in_new</span>
+                <span>Profile</span>
+              </a>
+            </div>
+            <p class="section-sub" id="pm-sub">—</p>
+          </div>
+        </div>
+        <button type="button" id="pm-close" class="icon-btn m3-press" aria-label="Close player details">
+          <span class="msr" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="kpi-grid pm-kpis">
+          <article class="kpi-tile">
+            <span class="kpi-label">Rank</span>
+            <strong class="kpi-val" id="pm-rank">—</strong>
+            <span class="kpi-sub" id="pm-rank-sub">—</span>
+          </article>
+          <article class="kpi-tile">
+            <span class="kpi-label">Total PP</span>
+            <strong class="kpi-val" id="pm-pp">—</strong>
+            <span class="kpi-sub" id="pm-pp-sub">—</span>
+          </article>
+          <article class="kpi-tile">
+            <span class="kpi-label">Top Play</span>
+            <strong class="kpi-val" id="pm-top">—</strong>
+            <span class="kpi-sub" id="pm-top-sub">—</span>
+          </article>
+          <article class="kpi-tile">
+            <span class="kpi-label">Ranked Maps / Plays</span>
+            <strong class="kpi-val" id="pm-maps">—</strong>
+            <span class="kpi-sub" id="pm-acc">—</span>
+          </article>
+        </div>
+
+        <div class="pm-chart-wrap" id="pm-chart-wrap">
+          <div class="chart-box chart-sm" id="chart-player"></div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="m3-table">
+            <thead>
+              <tr>
+                <th class="col-rank">#</th>
+                <th class="col-delta">Δ</th>
+                <th>Beatmap</th>
+                <th>Mods</th>
+                <th class="col-num">Acc / Miss</th>
+                <th class="col-num">Live PP</th>
+                <th class="col-num">New PP</th>
+                <th class="col-num">Diff</th>
+                <th class="col-num hide-sm">Weighted</th>
+              </tr>
+            </thead>
+            <tbody id="pm-scores-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer class="wrap site-footer">
+    <div class="footer-inner">
+      <div class="footer-links">
+        <a id="foot-osu" href="https://osu.somtum.fun" rel="noopener">osu.somtum.fun</a>
+        <span>·</span>
+        <a id="foot-hub" href="https://hub.somtum.fun" rel="noopener">Hub</a>
+        <span>·</span>
+        <a id="foot-stats" href="https://stats.somtum.fun" rel="noopener">Stats</a>
+        <span>·</span>
+        <a id="foot-status" href="https://status.somtum.fun" rel="noopener">Status</a>
+        <span>·</span>
+        <a href="https://discord.gg/U6Ztb3mRyz" target="_blank" rel="noopener noreferrer">Discord</a>
+        <span>·</span>
+        <a href="https://github.com/somtum-fun/somtum-rework" target="_blank" rel="noopener">GitHub</a>
+      </div>
+      <div class="footer-meta" id="footer-meta">Unrestricted rankings</div>
+    </div>
+  </footer>
+</body>
+</html>

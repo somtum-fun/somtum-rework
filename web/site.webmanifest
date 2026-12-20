@@ -1,0 +1,12 @@
+{
+  "name": "Somtum.fun PP Reworks",
+  "short_name": "Somtum Reworks",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#161215",
+  "theme_color": "#d83b7b",
+  "icons": [
+    { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
